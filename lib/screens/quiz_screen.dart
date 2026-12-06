@@ -20,8 +20,7 @@ class QuizScreen extends StatelessWidget {
         body: const StatusPanel(
           icon: Icons.quiz_outlined,
           title: 'More vocabulary needed',
-          message:
-              'A quiz needs a word and three distinct Turkish distractors.',
+          message: 'Choose a larger deck or try typing practice.',
         ),
       );
     }
@@ -91,9 +90,13 @@ class _QuizBodyState extends State<_QuizBody> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Choose the Turkish meaning'),
+                    Text(
+                      question.reverse
+                          ? 'Choose the English word'
+                          : 'Choose the Turkish meaning',
+                    ),
                     const SizedBox(height: 6),
-                    Text(question.word.english, style: text.headlineSmall),
+                    Text(question.prompt, style: text.headlineSmall),
                   ],
                 ),
               ),

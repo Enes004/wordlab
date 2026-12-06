@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../viewmodels/learning_view_model.dart';
 import '../widgets/section_card.dart';
 import 'flashcard_screen.dart';
+import 'collections_screen.dart';
 import 'quiz_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -112,6 +113,27 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        Text('Learning progress', style: text.titleLarge),
+        const SizedBox(height: 8),
+        Text(
+          '${model.words.where((word) => word.mastered).length} of ${model.words.length} words mastered',
+        ),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+          value: model.words.isEmpty
+              ? 0
+              : model.words.where((word) => word.mastered).length /
+                    model.words.length,
+          semanticsLabel: 'Mastered vocabulary',
+        ),
+        if (model.collections.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text('Recent collections', style: text.titleLarge),
+          const SizedBox(height: 8),
+          for (final collection in model.collections.take(3))
+            CollectionTile(collection: collection),
+        ],
       ],
     );
   }

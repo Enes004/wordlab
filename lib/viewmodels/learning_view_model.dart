@@ -5,6 +5,7 @@ import '../algorithms/spaced_repetition.dart';
 import '../models/profile.dart';
 import '../models/vocabulary.dart';
 import '../repositories/learning_repository.dart';
+import '../services/vocabulary_transfer.dart';
 
 class LearningViewModel extends ChangeNotifier {
   LearningViewModel(this._repository);
@@ -14,6 +15,10 @@ class LearningViewModel extends ChangeNotifier {
   late LearningStats _stats;
   List<Category> _categories = const [];
   List<Word> _words = const [];
+  List<WordCollection> _collections = const [];
+  List<WordCollection> get collections => _collections;
+  List<Word> collectionWords(int id) =>
+      _words.where((word) => word.collectionIds.contains(id)).toList();
   DateTime? _statsDay;
   bool _saving = false;
   int _dueCount = 0;
@@ -46,21 +51,20 @@ class LearningViewModel extends ChangeNotifier {
     return due.take(10).toList(growable: false);
   }
 
-  List<QuizQuestion> newQuiz() => buildQuiz(_words);
+  List<QuizQuestion> newQuiz() => buildQuiz(_words, minimumOptions: 2);
 
   Future<void> rate(int wordId, ReviewRating rating) => _change(() async {
     final now = DateTime.now();
     final result = await _repository.recordReview(wordId, rating, now);
-    _words = List.unmodifiable([
-      for (final word in _words)
-        if (word.id == wordId) word.withDueAt(result.schedule.dueAt) else word,
-    ]);
+    _words = List.unmodifiable(await _repository.words());
     _updateStats(result.stats, now);
   });
 
   Future<void> saveQuiz(QuizResult result) => _change(() async {
     final now = DateTime.now();
-    _updateStats(await _repository.recordQuiz(result, now), now);
+    final stats = await _repository.recordQuiz(result, now);
+    _words = List.unmodifiable(await _repository.words());
+    _updateStats(stats, now);
   });
 
   Word? wordById(int id) => _words.where((word) => word.id == id).firstOrNull;
@@ -69,6 +73,7 @@ class LearningViewModel extends ChangeNotifier {
       _categories.firstWhere((category) => category.id == id).name;
 
   Future<void> load() async {
+    _collections = List.unmodifiable(await _repository.collections());
     _categories = List.unmodifiable(await _repository.categories());
     _profile = await _repository.profile();
     final now = DateTime.now();
@@ -123,6 +128,39 @@ class LearningViewModel extends ChangeNotifier {
 
   Future<void> deleteWord(int id) =>
       _editWords(() => _repository.deleteWord(id));
+
+  Future<void> deleteWords(Set<int> ids) =>
+      _editWords(() => _repository.deleteWords(ids));
+
+  Future<void> saveCollection(WordCollection collection) => _change(() async {
+    await _repository.saveCollection(collection);
+    await load();
+  });
+
+  Future<void> deleteCollection(int id) => _change(() async {
+    await _repository.deleteCollection(id);
+    await load();
+  });
+
+  Future<void> transfer(Set<int> ids, int target, {int? source}) =>
+      _editWords(() => _repository.transfer(ids, target, source: source));
+
+  Future<void> practice(int id, bool correct) => _change(() async {
+    await _repository.recordPractice(id, correct, DateTime.now());
+    await load();
+  });
+
+  Future<void> importWords(ImportPreview preview) => _change(() async {
+    await _repository.importWords(preview);
+    await load();
+  });
+
+  Future<String> exportVocabulary() => _repository.exportVocabulary();
+  Future<String> backup() => _repository.backup();
+  Future<void> restore(String source) => _change(() async {
+    await _repository.restore(source);
+    await load();
+  });
 
   Future<void> toggleFavorite(Word word) =>
       _editWords(() => _repository.setFavorite(word.id, !word.favorite));

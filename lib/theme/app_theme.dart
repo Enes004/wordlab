@@ -20,7 +20,7 @@ class AppTheme {
         ),
       ),
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF355C54),
+        seedColor: const Color(0xFF415691),
         brightness: brightness,
       ),
     );

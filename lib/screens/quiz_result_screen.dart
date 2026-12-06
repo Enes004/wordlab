@@ -36,7 +36,7 @@ class QuizResultScreen extends StatelessWidget {
             if (index == result.total + 1) {
               return FilledButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Back to Today'),
+                child: const Text('Done'),
               );
             }
             final answer = result.answers[index - 1];
@@ -47,7 +47,7 @@ class QuizResultScreen extends StatelessWidget {
                       ? Icons.check_circle_outline
                       : Icons.cancel_outlined,
                 ),
-                title: Text(answer.question.word.english),
+                title: Text(answer.question.prompt),
                 subtitle: Text(
                   answer.isCorrect
                       ? '${answer.correct} · Correct'

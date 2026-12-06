@@ -13,7 +13,10 @@ class AppDatabase {
       location ??
           path.join(await databaseFactory.getDatabasesPath(), 'lexistep.db'),
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
+        onUpgrade: (db, oldVersion, _) async {
+          if (oldVersion < 2) await _upgrade(db);
+        },
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         // Creation and the seed import share a transaction (tek işlem).
         onCreate: (db, version) async {
@@ -40,9 +43,69 @@ class AppDatabase {
             });
           }
           await batch.commit(noResult: true);
+          await _upgrade(db);
         },
       ),
     );
+  }
+
+  // sqflite wraps creation and upgrades in a transaction.
+  static Future<void> _upgrade(Database db) async {
+    await db.execute('ALTER TABLE words RENAME TO words_v1');
+    await db.execute('ALTER TABLE word_progress RENAME TO progress_v1');
+    await db.execute('ALTER TABLE review_history RENAME TO history_v1');
+    await db.execute(
+      _schema[2].replaceFirst(
+        'example TEXT NOT NULL CHECK(length(trim(example)) > 0)',
+        "example TEXT NOT NULL DEFAULT ''",
+      ),
+    );
+    await db.execute('INSERT INTO words SELECT * FROM words_v1');
+    await db.execute(_schema[3]);
+    await db.execute(_schema[4]);
+    await db.execute('INSERT INTO word_progress SELECT * FROM progress_v1');
+    await db.execute('INSERT INTO review_history SELECT * FROM history_v1');
+    await db.execute('DROP TABLE progress_v1');
+    await db.execute('DROP TABLE history_v1');
+    await db.execute('DROP TABLE words_v1');
+    await db.execute(_schema[5]);
+    await db.execute(_schema[6]);
+    for (final field in [
+      'part_of_speech',
+      'example_translation',
+      'cefr',
+      'synonyms',
+      'antonyms',
+      'notes',
+    ]) {
+      await db.execute(
+        "ALTER TABLE words ADD COLUMN $field TEXT NOT NULL DEFAULT ''",
+      );
+    }
+    await db.execute("""CREATE TABLE collections (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) > 0),
+      description TEXT NOT NULL,
+      icon INTEGER NOT NULL,
+      color INTEGER NOT NULL
+    )""");
+    await db.execute("""CREATE TABLE word_collections (
+      word_id INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+      collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+      PRIMARY KEY(word_id, collection_id)
+    )""");
+    await db.execute(
+      'CREATE INDEX collection_words ON word_collections(collection_id)',
+    );
+    await db.execute("""CREATE TABLE practice_history (
+      id INTEGER PRIMARY KEY,
+      practiced_at INTEGER NOT NULL,
+      correct INTEGER NOT NULL CHECK(correct IN (0, 1))
+    )""");
+    await db.execute("""CREATE TABLE word_mistakes (
+      word_id INTEGER PRIMARY KEY REFERENCES words(id) ON DELETE CASCADE,
+      misses INTEGER NOT NULL CHECK(misses > 0)
+    )""");
   }
 
   static DatabaseFactory get _androidFactory => databaseFactory;

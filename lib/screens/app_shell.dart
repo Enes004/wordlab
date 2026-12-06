@@ -9,6 +9,7 @@ import 'dashboard_screen.dart';
 import 'library_screen.dart';
 import 'settings_screen.dart';
 import 'statistics_screen.dart';
+import 'study_screen.dart';
 import 'word_form_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -52,10 +53,28 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    const titles = ['LexiStep', 'Vocabulary', 'Statistics', 'Settings'];
+    const titles = ['WordLab', 'Library', 'Add Word', 'Study', 'Statistics'];
     final saving = context.select((LearningViewModel model) => model.saving);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(titles[_selected])),
+      appBar: AppBar(
+        title: Text(titles[_selected]),
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Settings')),
+                  body: const SettingsScreen(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         top: false,
         child: IndexedStack(
@@ -63,47 +82,60 @@ class _AppShellState extends State<AppShell> {
           children: const [
             DashboardScreen(),
             LibraryScreen(),
+            SizedBox.shrink(),
+            StudyScreen(),
             StatisticsScreen(),
-            SettingsScreen(),
           ],
         ),
       ),
-      floatingActionButton: _selected == 1
-          ? FloatingActionButton(
-              tooltip: 'Add word',
-              onPressed: saving
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const WordFormScreen(),
-                      ),
-                    ),
-              child: const Icon(Icons.add),
-            )
-          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selected,
-        onDestinationSelected: (index) => setState(() => _selected = index),
-        destinations: const [
-          NavigationDestination(
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (index) {
+          if (index == 2) {
+            if (!saving) {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const WordFormScreen()),
+              );
+            }
+          } else {
+            setState(() => _selected = index);
+          }
+        },
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
-            label: 'Today',
+            label: 'Home',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book),
             label: 'Library',
           ),
           NavigationDestination(
+            tooltip: 'Add word',
+            icon: Container(
+              width: 54,
+              height: 34,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Icon(Icons.add, color: scheme.onPrimary),
+            ),
+            label: 'Add Word',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.school_outlined),
+            selectedIcon: Icon(Icons.school),
+            label: 'Study',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.insights_outlined),
             selectedIcon: Icon(Icons.insights),
             label: 'Stats',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
           ),
         ],
       ),

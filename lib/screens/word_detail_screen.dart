@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/vocabulary.dart';
 import '../viewmodels/learning_view_model.dart';
 import '../widgets/pronounce_button.dart';
 import '../widgets/section_card.dart';
@@ -88,16 +89,29 @@ class WordDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  SectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Example', style: text.titleMedium),
-                        const SizedBox(height: 6),
-                        Text(word.example),
-                      ],
+                  if (word.example.isNotEmpty)
+                    ListTile(
+                      title: const Text('Examples'),
+                      subtitle: Text(word.example),
                     ),
-                  ),
+                  for (final entry in wordFields.entries)
+                    if (word.fields[entry.key]?.isNotEmpty == true)
+                      ListTile(
+                        title: Text(entry.value),
+                        subtitle: Text(word.fields[entry.key]!),
+                      ),
+                  if (word.collectionIds.isNotEmpty)
+                    ListTile(
+                      title: const Text('Collections'),
+                      subtitle: Text(
+                        model.collections
+                            .where(
+                              (item) => word.collectionIds.contains(item.id),
+                            )
+                            .map((item) => item.name)
+                            .join(', '),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   Wrap(
                     spacing: 12,

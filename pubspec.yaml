@@ -1,7 +1,7 @@
 name: lexistep
 description: An offline-first English vocabulary learning app with Turkish translations.
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.13.5

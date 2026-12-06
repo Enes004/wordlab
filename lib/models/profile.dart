@@ -18,12 +18,18 @@ class LearningStats {
     required this.totalReviews,
     required this.quizAnswers,
     required this.correctAnswers,
+    this.activity = const {},
+    this.reviewsByDay = const {},
+    this.streak = 0,
   });
 
   final int reviewsToday;
   final int totalReviews;
   final int quizAnswers;
   final int correctAnswers;
+  final Map<DateTime, int> activity;
+  final Map<DateTime, int> reviewsByDay;
+  final int streak;
   double? get quizAccuracy =>
       quizAnswers == 0 ? null : correctAnswers / quizAnswers;
 }

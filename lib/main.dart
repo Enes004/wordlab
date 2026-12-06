@@ -9,18 +9,18 @@ import 'theme/app_theme.dart';
 import 'viewmodels/learning_view_model.dart';
 import 'widgets/status_panel.dart';
 
-void main() => runApp(const LexiStepApp());
+void main() => runApp(const WordLabApp());
 
-class LexiStepApp extends StatefulWidget {
-  const LexiStepApp({super.key, this.loadModel});
+class WordLabApp extends StatefulWidget {
+  const WordLabApp({super.key, this.loadModel});
 
   final Future<LearningViewModel> Function()? loadModel;
 
   @override
-  State<LexiStepApp> createState() => _LexiStepAppState();
+  State<WordLabApp> createState() => _WordLabAppState();
 }
 
-class _LexiStepAppState extends State<LexiStepApp> {
+class _WordLabAppState extends State<WordLabApp> {
   late Future<LearningViewModel> _startup = _start();
 
   Future<LearningViewModel> _start() {
@@ -57,7 +57,7 @@ class _LexiStepAppState extends State<LexiStepApp> {
           );
         }
         return MaterialApp(
-          title: 'LexiStep',
+          title: 'WordLab',
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           debugShowCheckedModeBanner: false,
@@ -68,7 +68,7 @@ class _LexiStepAppState extends State<LexiStepApp> {
                       snapshot.hasError
                   ? StatusPanel(
                       icon: Icons.storage_outlined,
-                      title: 'Could not open LexiStep',
+                      title: 'Could not open WordLab',
                       message:
                           'The local vocabulary database could not be loaded.',
                       action: FilledButton(
@@ -81,9 +81,28 @@ class _LexiStepAppState extends State<LexiStepApp> {
                         child: const Text('Retry'),
                       ),
                     )
-                  : const Center(
-                      child: CircularProgressIndicator(
-                        semanticsLabel: 'Opening LexiStep',
+                  : Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.science_outlined,
+                            size: 44,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'WordLab',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          const CircularProgressIndicator(
+                            semanticsLabel: 'Opening WordLab',
+                          ),
+                        ],
                       ),
                     ),
             ),
@@ -103,7 +122,7 @@ class _LearningApp extends StatelessWidget {
       (LearningViewModel model) => model.profile.appearance,
     );
     return MaterialApp(
-      title: 'LexiStep',
+      title: 'WordLab',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

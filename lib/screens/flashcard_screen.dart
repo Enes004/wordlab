@@ -58,7 +58,7 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                       : 'You rated $total ${total == 1 ? 'word' : 'words'} in this session.',
                   action: FilledButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Back to Today'),
+                    child: const Text('Done'),
                   ),
                 )
               : ListView(
@@ -119,8 +119,20 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
                                   style: text.titleLarge,
                                   textAlign: TextAlign.center,
                                 ),
-                                const SizedBox(height: 10),
-                                Text(word.example, textAlign: TextAlign.center),
+                                if (word.example.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    word.example,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                                if (word.fields['example_translation']
+                                    case final String translation
+                                    when translation.isNotEmpty)
+                                  Text(
+                                    translation,
+                                    textAlign: TextAlign.center,
+                                  ),
                               ] else
                                 const Text(
                                   'Recall the Turkish meaning',

@@ -23,6 +23,11 @@ class Word {
     required this.level,
     required this.favorite,
     this.dueAt,
+    this.intervalDays,
+    this.builtIn = false,
+    this.collectionIds = const {},
+    this.fields = const {},
+    this.misses = 0,
   });
 
   final int id;
@@ -34,16 +39,12 @@ class Word {
   final bool favorite;
   final DateTime? dueAt;
 
-  Word withDueAt(DateTime due) => Word(
-    id: id,
-    categoryId: categoryId,
-    english: english,
-    turkish: turkish,
-    example: example,
-    level: level,
-    favorite: favorite,
-    dueAt: due,
-  );
+  final int? intervalDays;
+  final bool builtIn;
+  final Set<int> collectionIds;
+  final Map<String, String> fields;
+  final int misses;
+  bool get mastered => (intervalDays ?? 0) >= 21;
 
   bool isDue(DateTime now) => dueAt == null || !dueAt!.isAfter(now);
 }
@@ -54,12 +55,51 @@ class WordDraft {
     this.english,
     this.turkish,
     this.example,
-    this.level,
-  );
+    this.level, {
+    this.fields = const {},
+    this.collectionIds,
+  });
 
   final int categoryId;
   final String english;
   final String turkish;
   final String example;
   final Level level;
+  final Map<String, String> fields;
+  final Set<int>? collectionIds;
+}
+
+const wordFields = {
+  'part_of_speech': 'Part of speech',
+  'example_translation': 'Sentence translations',
+  'cefr': 'CEFR',
+  'synonyms': 'Synonyms',
+  'antonyms': 'Antonyms',
+  'notes': 'Personal notes',
+};
+
+const cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+String normalizeText(String value) => value
+    .replaceAll('İ', 'i')
+    .toLowerCase()
+    .trim()
+    .replaceAll(RegExp(r'\s+'), ' ');
+
+String normalizeTurkish(String value) =>
+    normalizeText(value.replaceAll('I', 'ı'));
+
+class WordCollection {
+  const WordCollection(
+    this.id,
+    this.name,
+    this.description,
+    this.icon,
+    this.color,
+  );
+  final int id;
+  final String name;
+  final String description;
+  final int icon;
+  final int color;
 }
