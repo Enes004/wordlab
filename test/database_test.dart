@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lexistep/algorithms/quiz.dart';
+import 'package:lexistep/algorithms/spaced_repetition.dart';
 import 'package:lexistep/database/app_database.dart';
 import 'package:lexistep/models/profile.dart';
 import 'package:lexistep/models/vocabulary.dart';
@@ -91,5 +93,50 @@ void main() {
     expect(profile.name, 'Ada');
     expect(profile.dailyGoal, 8);
     expect(profile.appearance, Appearance.dark);
+  });
+  test(
+    'persists due dates, preserves history, and counts local day boundaries',
+    () async {
+      final word = (await repository.words()).first;
+      final midnight = DateTime(2026, 12, 6);
+      final yesterday = midnight.subtract(const Duration(milliseconds: 1));
+      await repository.recordReview(word.id, ReviewRating.hard, yesterday);
+      final review = await repository.recordReview(
+        word.id,
+        ReviewRating.easy,
+        midnight,
+      );
+      expect(review.schedule.intervalDays, 3);
+      expect(review.stats.reviewsToday, 1);
+      expect(review.stats.totalReviews, 2);
+      final scheduled = (await repository.words()).first;
+      expect(scheduled.dueAt, review.schedule.dueAt);
+      await repository.deleteWord(word.id);
+      expect(await database.query('word_progress'), isEmpty);
+      expect((await repository.statistics(midnight)).totalReviews, 2);
+      expect(
+        (await database.query('review_history'))
+            .every((row) => row['word_id'] == null),
+        isTrue,
+      );
+      await expectLater(
+        repository.recordReview(word.id, ReviewRating.easy, midnight),
+        throwsA(isA<DatabaseException>()),
+      );
+      expect((await repository.statistics(midnight)).totalReviews, 2);
+    },
+  );
+
+  test('quiz accuracy aggregates actual correct answers and totals', () async {
+    final words = await repository.words();
+    final quiz = buildQuiz(words, limit: 2);
+    final result = QuizResult([
+      QuizAnswer(quiz[0], quiz[0].correctIndex),
+      QuizAnswer(quiz[1], (quiz[1].correctIndex + 1) % 4),
+    ]);
+    final stats = await repository.recordQuiz(result, DateTime.now());
+    expect(stats.quizAnswers, 2);
+    expect(stats.correctAnswers, 1);
+    expect(stats.totalReviews, 0);
   });
 }

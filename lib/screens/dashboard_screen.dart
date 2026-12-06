@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../viewmodels/learning_view_model.dart';
 import '../widgets/section_card.dart';
+import 'flashcard_screen.dart';
+import 'quiz_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -47,7 +49,59 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         SectionCard(
-          child: Text('${model.dueWords.length} words ready to review'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Flashcards', style: text.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                model.dueCount == 0
+                    ? 'No words are due right now.'
+                    : '${model.dueCount} ${model.dueCount == 1 ? 'word' : 'words'} ready to review',
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: model.dueCount == 0
+                    ? null
+                    : () {
+                        final deck = model.reviewDeck();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => FlashcardScreen(deck: deck),
+                          ),
+                        );
+                      },
+                icon: const Icon(Icons.style_outlined),
+                label: const Text('Review flashcards'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Multiple-choice quiz', style: text.titleLarge),
+              const SizedBox(height: 6),
+              const Text('Match English words to their Turkish meanings.'),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: () {
+                  final questions = model.newQuiz();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => QuizScreen(questions: questions),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.quiz_outlined),
+                label: const Text('Start quiz'),
+              ),
+            ],
+          ),
         ),
       ],
     );

@@ -85,4 +85,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ListTile, 'rook'), findsOneWidget);
   });
+  testWidgets('revealing and rating a card updates the dashboard and stats', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('Review flashcards'));
+    await tester.pumpAndSettle();
+    expect(find.text('Card 1 of 10'), findsOneWidget);
+    expect(find.text('Easy'), findsNothing);
+    await tester.tap(find.text('Reveal meaning'));
+    await tester.pumpAndSettle();
+    expect(find.text('havalimanı'), findsOneWidget);
+    await tester.tap(find.text('Easy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Card 2 of 10'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 10 reviews'), findsOneWidget);
+    await tester.tap(find.text('Stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('Flashcard reviews'), findsOneWidget);
+  });
+
+  testWidgets('completes a quiz and displays its saved accuracy', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.ensureVisible(find.text('Start quiz'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start quiz'));
+    await tester.pumpAndSettle();
+    for (var index = 0; index < 10; index++) {
+      await tester.tap(find.bySubtype<OutlinedButton>().first);
+      await tester.pumpAndSettle();
+      final next = find.text(index < 9 ? 'Next question' : 'See results');
+      await tester.ensureVisible(next);
+      await tester.pumpAndSettle();
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Quiz results'), findsOneWidget);
+    expect(find.textContaining('of 10 correct'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quiz accuracy'), findsOneWidget);
+    expect(
+      find.textContaining('correct out of 10 quiz answers'),
+      findsOneWidget,
+    );
+  });
 }

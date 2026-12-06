@@ -34,6 +34,17 @@ class Word {
   final bool favorite;
   final DateTime? dueAt;
 
+  Word withDueAt(DateTime due) => Word(
+    id: id,
+    categoryId: categoryId,
+    english: english,
+    turkish: turkish,
+    example: example,
+    level: level,
+    favorite: favorite,
+    dueAt: due,
+  );
+
   bool isDue(DateTime now) => dueAt == null || !dueAt!.isAfter(now);
 }
 

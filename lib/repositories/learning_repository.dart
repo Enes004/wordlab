@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../algorithms/quiz.dart';
+import '../algorithms/spaced_repetition.dart';
 import '../models/profile.dart';
 import '../models/vocabulary.dart';
 
@@ -81,12 +83,54 @@ class LearningRepository {
     }, where: 'id = 1');
   }
 
-  Future<LearningStats> statistics(DateTime day) async {
+  Future<LearningStats> statistics(DateTime day) => _statistics(_db, day);
+
+  Future<({ReviewSchedule schedule, LearningStats stats})> recordReview(
+    int wordId,
+    ReviewRating rating,
+    DateTime now,
+  ) => _db.transaction((transaction) async {
+    final rows = await transaction.query(
+      'word_progress',
+      columns: ['interval_days'],
+      where: 'word_id = ?',
+      whereArgs: [wordId],
+    );
+    final schedule = scheduleReview(
+      rating: rating,
+      previousDays: rows.isEmpty ? 0 : rows.single['interval_days'] as int,
+      now: now,
+    );
+    // Save the schedule and history together (birlikte kaydet).
+    await transaction.insert('word_progress', {
+      'word_id': wordId,
+      'interval_days': schedule.intervalDays,
+      'due_at': schedule.dueAt.millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await transaction.insert('review_history', {
+      'word_id': wordId,
+      'reviewed_at': now.millisecondsSinceEpoch,
+      'rating': rating.name,
+    });
+    return (schedule: schedule, stats: await _statistics(transaction, now));
+  });
+
+  Future<LearningStats> recordQuiz(QuizResult result, DateTime now) =>
+      _db.transaction((transaction) async {
+        await transaction.insert('quiz_sessions', {
+          'completed_at': now.millisecondsSinceEpoch,
+          'total': result.total,
+          'correct': result.correct,
+        });
+        return _statistics(transaction, now);
+      });
+
+  Future<LearningStats> _statistics(DatabaseExecutor db, DateTime day) async {
     final local = day.toLocal();
     final start = DateTime(local.year, local.month, local.day);
     final end = DateTime(local.year, local.month, local.day + 1);
     // Build local day boundaries before comparing timestamps (yerel gün sınırı).
-    final row = (await _db.rawQuery(
+    final row = (await db.rawQuery(
       """
       SELECT
         (SELECT COUNT(*) FROM review_history

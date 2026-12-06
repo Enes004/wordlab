@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../viewmodels/learning_view_model.dart';
+import '../widgets/pronounce_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_panel.dart';
 import 'word_form_screen.dart';
@@ -81,6 +82,8 @@ class WordDetailScreen extends StatelessWidget {
                         Text(word.english, style: text.headlineMedium),
                         const SizedBox(height: 4),
                         Text(word.turkish, style: text.titleLarge),
+                        const SizedBox(height: 12),
+                        PronounceButton(english: word.english),
                       ],
                     ),
                   ),

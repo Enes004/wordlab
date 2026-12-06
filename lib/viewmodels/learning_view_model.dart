@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
+import '../algorithms/quiz.dart';
+import '../algorithms/spaced_repetition.dart';
 import '../models/profile.dart';
 import '../models/vocabulary.dart';
 import '../repositories/learning_repository.dart';
@@ -20,10 +22,43 @@ class LearningViewModel extends ChangeNotifier {
   List<Category> get categories => _categories;
   List<Word> get words => _words;
   bool get saving => _saving;
-  List<Word> get dueWords {
+  int get dueCount => _dueCount;
+  int _dueCount = 0;
+
+  List<Word> reviewDeck() {
     final now = DateTime.now();
-    return _words.where((word) => word.isDue(now)).toList();
+    final due = _words.where((word) => word.isDue(now)).toList();
+    // Put scheduled reviews ahead of new words (önce zamanı gelenler).
+    due.sort((left, right) {
+      final leftTime = left.dueAt;
+      final rightTime = right.dueAt;
+      if (leftTime == null && rightTime == null) {
+        return left.id.compareTo(right.id);
+      }
+      if (leftTime == null) return 1;
+      if (rightTime == null) return -1;
+      final byTime = leftTime.compareTo(rightTime);
+      return byTime == 0 ? left.id.compareTo(right.id) : byTime;
+    });
+    return due.take(10).toList(growable: false);
   }
+
+  List<QuizQuestion> newQuiz() => buildQuiz(_words);
+
+  Future<void> rate(int wordId, ReviewRating rating) => _change(() async {
+    final now = DateTime.now();
+    final result = await _repository.recordReview(wordId, rating, now);
+    _words = List.unmodifiable([
+      for (final word in _words)
+        if (word.id == wordId) word.withDueAt(result.schedule.dueAt) else word,
+    ]);
+    _updateStats(result.stats, now);
+  }, reload: false);
+
+  Future<void> saveQuiz(QuizResult result) => _change(() async {
+    final now = DateTime.now();
+    _updateStats(await _repository.recordQuiz(result, now), now);
+  }, reload: false);
 
   Word? wordById(int id) => _words.where((word) => word.id == id).firstOrNull;
 
@@ -39,19 +74,30 @@ class LearningViewModel extends ChangeNotifier {
   Future<void> _readLearningData() async {
     final now = DateTime.now();
     _words = List.unmodifiable(await _repository.words());
-    _stats = await _repository.statistics(now);
+    _updateStats(await _repository.statistics(now), now);
+  }
+
+  void _updateStats(LearningStats stats, DateTime now) {
+    _stats = stats;
     _statsDay = DateTime(now.year, now.month, now.day);
+    _dueCount = _words.where((word) => word.isDue(now)).length;
   }
 
   Future<void> refreshDay() async {
+    if (_saving) return;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    if (_saving || today == _statsDay) return;
-    final stats = await _repository.statistics(now);
-    if (_saving || _statsDay == today) return;
-    _stats = stats;
-    _statsDay = today;
-    notifyListeners();
+    if (today != _statsDay) {
+      final stats = await _repository.statistics(now);
+      if (_saving || _statsDay == today) return;
+      _updateStats(stats, now);
+      notifyListeners();
+    } else {
+      final dueCount = _words.where((word) => word.isDue(now)).length;
+      if (_dueCount == dueCount) return;
+      _dueCount = dueCount;
+      notifyListeners();
+    }
   }
 
   List<Word> filterWords({
