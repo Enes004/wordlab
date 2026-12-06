@@ -1,15 +1,88 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lexistep/database/app_database.dart';
 import 'package:lexistep/main.dart';
+import 'package:lexistep/repositories/learning_repository.dart';
+import 'package:lexistep/viewmodels/learning_view_model.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
-  testWidgets('LexiStep opens on the welcome screen', (tester) async {
-    await tester.pumpWidget(const LexiStepApp());
+  sqfliteFfiInit();
 
-    expect(find.text('LexiStep'), findsOneWidget);
-    expect(
-      find.text('Learn English vocabulary with Turkish translations.'),
-      findsOneWidget,
+  Future<void> openApp(WidgetTester tester) async {
+    final database = (await tester.runAsync(
+      () => AppDatabase.open(
+        factory: databaseFactoryFfiNoIsolate,
+        location: inMemoryDatabasePath,
+        loadSeed: () => File('assets/data/vocabulary.tsv').readAsString(),
+      ),
+    ))!;
+    addTearDown(database.close);
+    final model = LearningViewModel(LearningRepository(database));
+    await tester.runAsync(model.load);
+    await tester.pumpWidget(LexiStepApp(loadModel: () async => model));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('startup errors can be retried', (tester) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      LexiStepApp(
+        loadModel: () async {
+          attempts++;
+          throw StateError('test startup failure');
+        },
+      ),
     );
-    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open LexiStep'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+  });
+
+  testWidgets(
+    'dashboard opens and bilingual search and favorites use SQLite data',
+    (tester) async {
+      await openApp(tester);
+      expect(find.text('0 / 10 reviews'), findsOneWidget);
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'battaniye');
+      await tester.pumpAndSettle();
+      expect(find.text('blanket'), findsOneWidget);
+      await tester.tap(find.byTooltip('Add favorite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, 'Favorites'));
+      await tester.pumpAndSettle();
+      expect(find.text('blanket'), findsOneWidget);
+      await tester.tap(find.text('blanket'));
+      await tester.pumpAndSettle();
+      expect(find.text('He pulled a blanket over his feet.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('word form validates and saves a new word', (tester) async {
+    await openApp(tester);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add word'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save word'));
+    await tester.tap(find.text('Save word'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a value'), findsAtLeastNWidgets(1));
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'rook');
+    await tester.enterText(fields.at(1), 'kale');
+    await tester.enterText(fields.at(2), 'The rook moved to the corner.');
+    await tester.ensureVisible(find.text('Save word'));
+    await tester.tap(find.text('Save word'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'rook');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'rook'), findsOneWidget);
   });
 }

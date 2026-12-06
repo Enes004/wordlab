@@ -80,4 +80,28 @@ class LearningRepository {
       'appearance': profile.appearance.name,
     }, where: 'id = 1');
   }
+
+  Future<LearningStats> statistics(DateTime day) async {
+    final local = day.toLocal();
+    final start = DateTime(local.year, local.month, local.day);
+    final end = DateTime(local.year, local.month, local.day + 1);
+    // Build local day boundaries before comparing timestamps (yerel gün sınırı).
+    final row = (await _db.rawQuery(
+      """
+      SELECT
+        (SELECT COUNT(*) FROM review_history
+          WHERE reviewed_at >= ? AND reviewed_at < ?) AS today,
+        (SELECT COUNT(*) FROM review_history) AS reviews,
+        (SELECT COALESCE(SUM(total), 0) FROM quiz_sessions) AS answers,
+        (SELECT COALESCE(SUM(correct), 0) FROM quiz_sessions) AS correct
+    """,
+      [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch],
+    )).single;
+    return LearningStats(
+      reviewsToday: row['today'] as int,
+      totalReviews: row['reviews'] as int,
+      quizAnswers: row['answers'] as int,
+      correctAnswers: row['correct'] as int,
+    );
+  }
 }

@@ -1,0 +1,55 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../viewmodels/learning_view_model.dart';
+import '../widgets/section_card.dart';
+
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<LearningViewModel>();
+    final text = Theme.of(context).textTheme;
+    final today = model.stats.reviewsToday;
+    final goal = model.profile.dailyGoal;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      children: [
+        Text(
+          model.profile.name.isEmpty
+              ? 'Ready to practice?'
+              : 'Hi, ${model.profile.name}',
+          style: text.headlineMedium,
+        ),
+        const SizedBox(height: 18),
+        SectionCard(
+          highlighted: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Daily goal'),
+              const SizedBox(height: 6),
+              Text('$today / $goal reviews', style: text.headlineSmall),
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value: (today / goal).clamp(0.0, 1.0),
+                semanticsLabel: 'Daily review goal',
+                borderRadius: BorderRadius.circular(8),
+                minHeight: 8,
+              ),
+              if (today >= goal) ...[
+                const SizedBox(height: 8),
+                const Text('Daily goal complete'),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SectionCard(
+          child: Text('${model.dueWords.length} words ready to review'),
+        ),
+      ],
+    );
+  }
+}

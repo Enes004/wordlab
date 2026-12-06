@@ -27,8 +27,9 @@ class AppDatabase {
           for (final line in data.split('\n').skip(1)) {
             if (line.trim().isEmpty) continue;
             final fields = line.trimRight().split('\t');
-            if (fields.length != 6)
+            if (fields.length != 6) {
               throw FormatException('Invalid vocabulary row: $line');
+            }
             batch.insert('words', {
               'seed_key': fields[0],
               'category_id': int.parse(fields[1]),
