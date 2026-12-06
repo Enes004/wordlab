@@ -11,16 +11,13 @@ class StatisticsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = context.watch<LearningViewModel>();
     final stats = model.stats;
-    final accuracy = stats.quizAnswers == 0
+    final ratio = stats.quizAccuracy;
+    final accuracy = ratio == null
         ? '—'
-        : '${(100 * stats.correctAnswers / stats.quizAnswers).toStringAsFixed(1)}%';
+        : '${(100 * ratio).toStringAsFixed(1)}%';
     final metrics = [
       ('Words in library', '${model.words.length}', Icons.menu_book_outlined),
-      (
-        'Favorites',
-        '${model.words.where((word) => word.favorite).length}',
-        Icons.star_outline,
-      ),
+      ('Favorites', '${model.favoriteCount}', Icons.star_outline),
       ('Flashcard reviews', '${stats.totalReviews}', Icons.replay),
       ('Quiz accuracy', accuracy, Icons.check_circle_outline),
     ];

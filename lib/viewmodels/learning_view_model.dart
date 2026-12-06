@@ -16,6 +16,7 @@ class LearningViewModel extends ChangeNotifier {
   List<Word> _words = const [];
   DateTime? _statsDay;
   bool _saving = false;
+  int _dueCount = 0;
 
   Profile get profile => _profile;
   LearningStats get stats => _stats;
@@ -23,7 +24,9 @@ class LearningViewModel extends ChangeNotifier {
   List<Word> get words => _words;
   bool get saving => _saving;
   int get dueCount => _dueCount;
-  int _dueCount = 0;
+  int get favoriteCount => _words.where((word) => word.favorite).length;
+  double get goalProgress =>
+      (_stats.reviewsToday / _profile.dailyGoal).clamp(0.0, 1.0);
 
   List<Word> reviewDeck() {
     final now = DateTime.now();
@@ -53,12 +56,12 @@ class LearningViewModel extends ChangeNotifier {
         if (word.id == wordId) word.withDueAt(result.schedule.dueAt) else word,
     ]);
     _updateStats(result.stats, now);
-  }, reload: false);
+  });
 
   Future<void> saveQuiz(QuizResult result) => _change(() async {
     final now = DateTime.now();
     _updateStats(await _repository.recordQuiz(result, now), now);
-  }, reload: false);
+  });
 
   Word? wordById(int id) => _words.where((word) => word.id == id).firstOrNull;
 
@@ -68,10 +71,6 @@ class LearningViewModel extends ChangeNotifier {
   Future<void> load() async {
     _categories = List.unmodifiable(await _repository.categories());
     _profile = await _repository.profile();
-    await _readLearningData();
-  }
-
-  Future<void> _readLearningData() async {
     final now = DateTime.now();
     _words = List.unmodifiable(await _repository.words());
     _updateStats(await _repository.statistics(now), now);
@@ -120,28 +119,31 @@ class LearningViewModel extends ChangeNotifier {
       value.replaceAll('İ', 'i').toLowerCase().replaceAll('ı', 'i');
 
   Future<void> saveWord(WordDraft word, {int? id}) =>
-      _change(() => _repository.saveWord(word, id: id));
+      _editWords(() => _repository.saveWord(word, id: id));
 
-  Future<void> deleteWord(int id) => _change(() => _repository.deleteWord(id));
+  Future<void> deleteWord(int id) =>
+      _editWords(() => _repository.deleteWord(id));
 
   Future<void> toggleFavorite(Word word) =>
-      _change(() => _repository.setFavorite(word.id, !word.favorite));
+      _editWords(() => _repository.setFavorite(word.id, !word.favorite));
 
   Future<void> saveProfile(Profile profile) => _change(() async {
-    await _repository.saveProfile(profile);
-    _profile = await _repository.profile();
-  }, reload: false);
+    _profile = await _repository.saveProfile(profile);
+  });
 
-  Future<void> _change(
-    Future<void> Function() action, {
-    bool reload = true,
-  }) async {
+  Future<void> _editWords(Future<List<Word>> Function() edit) =>
+      _change(() async {
+        _words = List.unmodifiable(await edit());
+        final now = DateTime.now();
+        _dueCount = _words.where((word) => word.isDue(now)).length;
+      });
+
+  Future<void> _change(Future<void> Function() action) async {
     if (_saving) throw StateError('Another change is still being saved.');
     _saving = true;
     notifyListeners();
     try {
       await action();
-      if (reload) await _readLearningData();
     } finally {
       _saving = false;
       notifyListeners();

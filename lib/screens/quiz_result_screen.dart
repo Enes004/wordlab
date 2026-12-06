@@ -28,9 +28,7 @@ class QuizResultScreen extends StatelessWidget {
                       style: text.headlineMedium,
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      '${(result.correct * 100 / result.total).round()}% accuracy',
-                    ),
+                    Text('${(result.accuracy * 100).round()}% accuracy'),
                   ],
                 ),
               );

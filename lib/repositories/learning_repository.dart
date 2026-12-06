@@ -14,8 +14,10 @@ class LearningRepository {
       Category(row['id'] as int, row['name'] as String),
   ];
 
-  Future<List<Word>> words() async => [
-    for (final row in await _db.rawQuery('''
+  Future<List<Word>> words() => _words(_db);
+
+  Future<List<Word>> _words(DatabaseExecutor db) async => [
+    for (final row in await db.rawQuery('''
       SELECT words.*, word_progress.due_at
       FROM words LEFT JOIN word_progress ON words.id = word_progress.word_id
       ORDER BY english COLLATE NOCASE, words.id
@@ -38,33 +40,40 @@ class LearningRepository {
       ),
   ];
 
-  Future<void> saveWord(WordDraft word, {int? id}) async {
-    final values = {
-      'category_id': word.categoryId,
-      'english': word.english.trim(),
-      'turkish': word.turkish.trim(),
-      'example': word.example.trim(),
-      'level': word.level.name,
-    };
-    if (id == null) {
-      await _db.insert('words', values);
-    } else {
-      await _db.update('words', values, where: 'id = ?', whereArgs: [id]);
-    }
-  }
+  Future<List<Word>> saveWord(WordDraft word, {int? id}) =>
+      _editWords((db) async {
+        final values = {
+          'category_id': word.categoryId,
+          'english': word.english.trim(),
+          'turkish': word.turkish.trim(),
+          'example': word.example.trim(),
+          'level': word.level.name,
+        };
+        if (id == null) {
+          await db.insert('words', values);
+        } else {
+          await db.update('words', values, where: 'id = ?', whereArgs: [id]);
+        }
+      });
 
-  Future<void> deleteWord(int id) async {
-    await _db.delete('words', where: 'id = ?', whereArgs: [id]);
-  }
+  Future<List<Word>> deleteWord(int id) =>
+      _editWords((db) => db.delete('words', where: 'id = ?', whereArgs: [id]));
 
-  Future<void> setFavorite(int id, bool favorite) async {
-    await _db.update(
+  Future<List<Word>> setFavorite(int id, bool favorite) => _editWords(
+    (db) => db.update(
       'words',
       {'favorite': favorite ? 1 : 0},
       where: 'id = ?',
       whereArgs: [id],
-    );
-  }
+    ),
+  );
+
+  Future<List<Word>> _editWords(Future<void> Function(Transaction) edit) =>
+      _db.transaction((transaction) async {
+        // Read the updated library before committing (kayıtla birlikte oku).
+        await edit(transaction);
+        return _words(transaction);
+      });
 
   Future<Profile> profile() async {
     final row = (await _db.query('profile', where: 'id = 1')).single;
@@ -75,12 +84,18 @@ class LearningRepository {
     );
   }
 
-  Future<void> saveProfile(Profile profile) async {
+  Future<Profile> saveProfile(Profile profile) async {
+    final name = profile.name.trim();
     await _db.update('profile', {
-      'name': profile.name.trim(),
+      'name': name,
       'daily_goal': profile.dailyGoal,
       'appearance': profile.appearance.name,
     }, where: 'id = 1');
+    return Profile(
+      name: name,
+      dailyGoal: profile.dailyGoal,
+      appearance: profile.appearance,
+    );
   }
 
   Future<LearningStats> statistics(DateTime day) => _statistics(_db, day);

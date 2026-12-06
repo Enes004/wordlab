@@ -136,4 +136,29 @@ void main() {
       findsOneWidget,
     );
   });
+  testWidgets('settings update the theme, name, and daily goal', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Ada');
+    await tester.enterText(find.byType(TextFormField).at(1), '7');
+    await tester.tap(find.text('Follow device'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save settings'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hi, Ada'), findsOneWidget);
+    expect(find.text('0 / 7 reviews'), findsOneWidget);
+  });
 }

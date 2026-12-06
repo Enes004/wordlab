@@ -24,4 +24,6 @@ class LearningStats {
   final int totalReviews;
   final int quizAnswers;
   final int correctAnswers;
+  double? get quizAccuracy =>
+      quizAnswers == 0 ? null : correctAnswers / quizAnswers;
 }

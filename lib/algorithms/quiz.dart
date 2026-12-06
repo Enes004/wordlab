@@ -26,6 +26,7 @@ class QuizResult {
   QuizResult(List<QuizAnswer> answers) : answers = List.unmodifiable(answers);
   final List<QuizAnswer> answers;
   int get total => answers.length;
+  double get accuracy => total == 0 ? 0 : correct / total;
   int get correct => answers.where((answer) => answer.isCorrect).length;
 }
 

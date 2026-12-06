@@ -30,12 +30,21 @@ class DashboardScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Daily goal'),
+              Row(
+                children: [
+                  Icon(
+                    Icons.flag_outlined,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('Daily goal')),
+                ],
+              ),
               const SizedBox(height: 6),
               Text('$today / $goal reviews', style: text.headlineSmall),
               const SizedBox(height: 12),
               LinearProgressIndicator(
-                value: (today / goal).clamp(0.0, 1.0),
+                value: model.goalProgress,
                 semanticsLabel: 'Daily review goal',
                 borderRadius: BorderRadius.circular(8),
                 minHeight: 8,

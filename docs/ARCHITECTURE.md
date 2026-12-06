@@ -1,42 +1,66 @@
 # LexiStep architecture
 
-Phase 1 establishes the Android Flutter project, app entry point, Material 3 theme and a verified starting screen. The data flow below describes the planned application.
+LexiStep uses a small Model–View–ViewModel structure. App startup opens one SQLite connection, loads the initial state and supplies the learning view model above the Navigator. A quiz creates its own view model for the lifetime of its route.
 
 ```mermaid
 flowchart LR
-    UI["Screens and reusable widgets"] --> VM["ChangeNotifier view models"]
-    VM --> Repo["Repositories"]
-    VM --> Algo["Dart algorithms"]
-    VM --> TTS["Pronunciation service"]
-    Repo --> DB["Database setup and migrations"]
+    Init["main.dart / FutureBuilder"] --> DB["AppDatabase"]
+    Seed["Bundled vocabulary.tsv"] --> DB
     DB --> SQLite[("SQLite")]
-    Seed["Bundled vocabulary JSON"] --> DB
-    VM -. "Provider rebuilds listening widgets" .-> UI
+    Init --> P["ChangeNotifierProvider"]
+    P --> LVM["LearningViewModel"]
+    UI["Screens and widgets"] -->|user actions| LVM
+    UI -->|"answer / advance"| QVM["QuizViewModel"]
+    LVM --> Quiz["Dart quiz builder"]
+    QVM --> Quiz
+    LVM --> Repo["LearningRepository"]
+    Repo --> Scheduler["Dart review scheduler"]
+    Repo --> SQLite
+    LVM -. "notifyListeners" .-> UI
+    QVM -. "notifyListeners" .-> UI
+    UI --> TTS["PronunciationService"]
+    TTS --> Voice["Android offline English voice"]
 ```
 
 | Folder | Responsibility |
 | --- | --- |
-| `lib/screens/` | Compose page layouts, handle user input and route with Navigator. |
-| `lib/widgets/` | Share cards, progress indicators and loading, error and empty states. |
-| `lib/viewmodels/` | Expose screen data and actions. Notify listeners when state changes. |
-| `lib/models/` | Represent words, categories, progress, review events and settings. |
-| `lib/repositories/` | Read and write domain records. Own queries and map database rows to models. |
-| `lib/database/` | Open SQLite, enable foreign keys, apply migrations and import vocabulary. |
-| `lib/algorithms/` | Schedule reviews and build and score quizzes with plain Dart. |
-| `lib/services/` | Wrap platform features such as English pronunciation. |
-| `lib/theme/` | Define shared Material 3 light and dark themes. |
+| `lib/screens/` | Compose pages, validate forms and route with Navigator. |
+| `lib/widgets/` | Share cards, status states, and pronunciation controls. |
+| `lib/viewmodels/` | Own application state and actions. Notify listening widgets when state changes. |
+| `lib/models/` | Represent words, categories, profile preferences and statistics. |
+| `lib/repositories/` | Execute parameterized queries and transactions, and map SQLite rows to Dart values. |
+| `lib/database/` | Open the file, enable foreign keys, and create and seed version 1. |
+| `lib/algorithms/` | Generate quiz questions and scores, and calculate review intervals in plain Dart. |
+| `lib/services/` | Select an Android offline English voice and speak text through `flutter_tts`. |
+| `lib/theme/` | Define Material 3 light and dark themes from a shared seed color. |
+| `assets/data/` | Bundle the English–Turkish vocabulary. |
+| `test/` | Exercise Dart logic, real SQLite through FFI, and Flutter routes and forms. |
 
-## Data flow
+## Reviewing a flashcard
 
-1. A user rates a flashcard. The screen passes the word ID and rating to its view model.
-2. The view model asks the Dart scheduling algorithm to calculate the next due date from the current progress, rating and review time.
-3. The repository saves the new progress and inserts a review event in one SQLite transaction.
-4. The view model updates its state after the transaction succeeds. Provider rebuilds the widgets that listen to it. The dashboard and statistics read persisted activity when refreshed.
+```mermaid
+sequenceDiagram
+    actor Student
+    participant Card as FlashcardScreen
+    participant VM as LearningViewModel
+    participant Repo as LearningRepository
+    participant DB as SQLite
+    Student->>Card: Reveal meaning and rate Hard
+    Card->>VM: rate(wordId, hard)
+    VM->>Repo: recordReview(wordId, rating, now)
+    Repo->>DB: Begin transaction and read previous interval
+    Repo->>Repo: scheduleReview computes the next due time
+    Repo->>DB: Save schedule, insert history, read totals
+    DB-->>Repo: Commit
+    Repo-->>VM: New due time and updated totals
+    VM-->>Card: notifyListeners and complete action
+    Card-->>Student: Show the next card
+```
 
-View models expose loading, error and empty states so screens can render the result of each action. Keep form controllers and flashcard animation state in widgets. Place reusable decisions such as quiz scoring in plain Dart so they can be tested without launching Flutter.
+A study deck contains up to ten due words. Scheduled reviews take priority over unseen words. The screen owns the current card and its revealed state. A write failure leaves that card available for retry. The dashboard checks for a local day change and newly due words when the app resumes and once per minute while it runs.
 
-## Local storage
+Quiz generation uses the current library. The quiz view model locks each answer as soon as the user selects it. Finishing a quiz saves the aggregate score before showing the results route. That route replaces the quiz route so the user returns to the dashboard. An abandoned quiz contributes no session to statistics.
 
-Each word belongs to a category and can have one progress row and many review events. Store profile settings locally so the app can restore the daily target and theme after restart. Store event timestamps in UTC and convert local calendar day boundaries to UTC before querying daily totals.
+Word changes are saved and read back as part of the same transaction. Screen loading and retry states address database opening errors. Action errors are surfaced with a SnackBar. Profile and appearance are read during startup so the selected theme is applied as soon as the main app renders.
 
-Use stable seed identifiers and transactional, versioned imports so reopening the app cannot duplicate entries or overwrite user edits. Bundle the vocabulary JSON with the app. SQLite supplies the dashboard and statistics offline. Pronunciation uses the device's installed English speech engine and voice, and the UI can surface speech errors.
+Flutter's Provider tutorial covers the `read`, `watch`, and `select` roles used here. [Simple app state management](https://docs.flutter.dev/data-and-backend/state-mgmt/simple)
