@@ -1,4 +1,4 @@
-# LexiStep öğrenme rehberi
+# WordLab V2 öğrenme rehberi
 
 ## 1. Dart ile başla
 
@@ -47,6 +47,8 @@ Kaydetme örneğini dosyadan dosyaya izle. `WordFormScreen` boş alanları kontr
 
 `LEFT JOIN`, çalışma takvimi olmayan yeni kelimelerin de listede görünmesini sağlar. SQL içindeki `?` karakterlerine değerler ayrı argüman olarak verilir. SQLite, kullanıcı verisini SQL komutuyla karıştırmaz.
 
+`word_collections` kelime kimliği ve koleksiyon kimliğini birlikte tutar. Her çiftten bir satır vardır. Bir üyeliği silmek kelimeyi silmez. V1 yükseltmesinde SQLite, kimlikleri ve geçmişi koruyarak örnek cümleyi isteğe bağlı yapan bir tablo kurar. [Veri modeli ve geçiş](DATABASE.md)
+
 ## 5. Öğrenme algoritmaları
 
 Tekrar için önceki aralık gün cinsinden okunur. Önceki kayıt yoksa başlangıç aralığı sıfırdır.
@@ -59,7 +61,7 @@ Tekrar için önceki aralık gün cinsinden okunur. Önceki kayıt yoksa başlan
 
 Örnek olarak önceki aralık 10 günse Hard 12 gün, Easy 20 gün verir. Yeni zamanı ve geçmiş satırını repository aynı SQLite transaction içinde yazar. Transaction hata verirse her iki yazı da geri alınır. Bu kurallar proje için seçilmiş basit bir öğrenme yaklaşımıdır.
 
-Quiz oluşturucu kelimeleri karıştırır. En fazla 10 farklı İngilizce soru seçer. Her soruda hedef çeviri ile üç farklı Türkçe seçenek bulunur. Aynı İngilizce ifadenin kayıtlı diğer anlamları seçeneklerden çıkarılır. Seçenek yetersizse o kelime atlanır. ViewModel seçimi kilitler, doğru indeksle karşılaştırır ve sonuçlar tamamlanınca kaydeder.
+Quiz oluşturucu kelimeleri karıştırır ve seçilen yön, koleksiyon, zorluk ve oturum boyutunu uygular. Soruda bir doğru cevap ve en çok üç farklı çeldirici bulunur. Aynı sorunun kayıtlı diğer doğru karşılıkları çeldirici olarak kullanılmaz. İki geçerli seçenek bulunamazsa soru atlanır. ViewModel cevabı kilitler, doğru indeksle karşılaştırır ve tamamlanan oturumu kaydeder. Yazma ve dinleme modunda büyük/küçük harf, boşluk ve noktalama sadeleştirilir.
 
 ## 6. İstatistik ve telaffuz
 
@@ -75,6 +77,8 @@ Quiz doğruluğu `toplam doğru / toplam cevap × 100` formülüyle hesaplanır.
 2. `test/spaced_repetition_test.dart` içinde 365 günlük üst sınırın nasıl test edildiğini bul.
 3. Testlerde `AppDatabase.open` fonksiyonuna FFI factory verildiği yeri bul ve aynı şemanın nasıl kullanıldığını göster.
 4. Bir kelime ekle, favoriye ekle ve uygulamayı yeniden aç. Kayıtların ve temanın kalıcı olduğunu doğrula.
-5. Bir flashcard puanla, hedef sayısına bak ve bir quiz tamamladıktan sonra doğruluk yüzdesini elle hesapla.
+5. Bir flashcard puanla, hedef sayısına bak ve bir quiz tamamladıktan sonra doğruluk yüzdesini elle hesapla. 21 günlük güncel aralığa ulaşan bir kelimenin ustalaşmış göründüğünü kontrol et.
+6. Aynı kelimeyi iki koleksiyona ekle. Birini sil ve diğerinde kelimenin hâlâ bulunduğunu doğrula.
+7. Örnek CSV'yi önizle ve tam yedeği al. [İçe aktarma şablonu](IMPORT_TEMPLATE_TR.md)
 
 [Flutter öğrenme yolu](https://docs.flutter.dev/learn/pathway) · [Provider ile durum yönetimi](https://docs.flutter.dev/data-and-backend/state-mgmt/simple)

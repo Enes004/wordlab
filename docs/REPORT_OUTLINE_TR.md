@@ -1,6 +1,6 @@
-# LexiStep final raporu taslağı
+# WordLab V2 final raporu taslağı
 
-Bu taslak İstanbul Medeniyet Üniversitesi Mobil Programlama dersi için bulunan **Final proje taslağı.pdf** belgesinin bölüm sırasını izler. Şablondaki örnek teknoloji ve ekran adları LexiStep'in kullandığı bileşenlere uyarlanmıştır. Öğrenci bilgilerini, teslim tarihini ve dönem için geçerli kapak bilgilerini ekle.
+Bu taslak İstanbul Medeniyet Üniversitesi Mobil Programlama dersi için bulunan **Final proje taslağı.pdf** belgesinin bölüm sırasını izler. Şablondaki örnek teknoloji ve ekran adları WordLab V2'in kullandığı bileşenlere uyarlanmıştır. Öğrenci bilgilerini, teslim tarihini ve dönem için geçerli kapak bilgilerini ekle.
 
 ## Ön sayfalar
 
@@ -12,13 +12,13 @@ Bu taslak İstanbul Medeniyet Üniversitesi Mobil Programlama dersi için buluna
 
 ## Özet
 
-LexiStep, Türkçe konuşan öğrenciler için geliştirilen çevrimdışı bir İngilizce kelime öğrenme uygulamasıdır. Flutter ve Dart ile geliştirilen Android uygulaması SQLite'ta kelime kayıtlarını, tekrar geçmişini, quiz sonuçlarını ve yerel kullanıcı tercihlerini saklar. Uygulama 322 İngilizce–Türkçe kelime ve ifadeyi örnek cümlelerle sunar. Kullanıcı aralıklı tekrarlama kartlarını, çoktan seçmeli quizleri ve cihazda bulunan İngilizce sesle telaffuzu kullanabilir. Yazılımın doğrulanmasında Dart algoritma testleri, SQLite veri testleri ve Flutter widget testleri kullanılır.
+WordLab V2, Türkçe konuşan öğrenciler için geliştirilen çevrimdışı bir İngilizce kelime öğrenme uygulamasıdır. Flutter ve Dart ile geliştirilen Android uygulaması SQLite'ta kelime kayıtlarını, tekrar geçmişini, quiz sonuçlarını ve yerel kullanıcı tercihlerini saklar. Uygulama 322 İngilizce–Türkçe kelime ve ifadeyi örnek cümlelerle sunar. Kullanıcı kişisel koleksiyonlar oluşturabilir, iki yönlü quizler ve aralıklı tekrar çalışabilir, yazma ve dinleme pratiği yapabilir ve ilerlemesini yerel olarak yedekleyebilir. Yazılımın doğrulanmasında Dart algoritma testleri, SQLite veri testleri ve Flutter widget testleri kullanılır.
 
 **Anahtar kelimeler** — Flutter, SQLite, İngilizce kelime öğrenme, aralıklı tekrar, çevrimdışı uygulama.
 
 ## Summary
 
-LexiStep is an offline English vocabulary learning app for Turkish speakers. The Android app uses Flutter and Dart, with SQLite storing words, review history, quiz outcomes, and local user preferences. It ships with 322 English–Turkish entries and example sentences. Learners can practice with spaced-repetition flashcards, answer multiple-choice quizzes, and listen to pronunciation using an installed English voice. The implementation is verified through Dart algorithm tests, SQLite tests, and Flutter widget tests.
+WordLab V2 is an offline English vocabulary learning app for Turkish speakers. The Android app uses Flutter and Dart, with SQLite storing words, review history, quiz outcomes, and local user preferences. It ships with 322 English–Turkish entries and example sentences. Learners can organize custom collections, practice with spaced-repetition flashcards and bidirectional quizzes, type answers, listen offline and back up their progress. The implementation is verified through Dart algorithm tests, SQLite tests, and Flutter widget tests.
 
 **Keywords** — Flutter, SQLite, English vocabulary learning, spaced repetition, offline app.
 
@@ -28,7 +28,7 @@ Kelime çalışırken arama, örnek cümle, tekrar ve ilerleme takibi ihtiyacın
 
 ## 2. Literatür taraması ve ilgili çalışmalar
 
-Kelime kartları, aralıklı tekrar ve quiz tabanlı alıştırmaların projedeki rollerini tanımla. Öğrenci bu bölümü okuduğu ve doğruladığı çalışmalarla tamamlamalıdır. Karşılaştırma tablosu hazırlanırsa her satırda kaynak, özellikler ve LexiStep ile ilişki bulunmalıdır. Projenin kural tabanlı tekrar algoritmasını ve alıştırma puanını açıklarken deneysel öğrenme kazanımı iddiası için ölçüm gerekeceğini belirt.
+Kelime kartları, aralıklı tekrar ve quiz tabanlı alıştırmaların projedeki rollerini tanımla. Öğrenci bu bölümü okuduğu ve doğruladığı çalışmalarla tamamlamalıdır. Karşılaştırma tablosu hazırlanırsa her satırda kaynak, özellikler ve WordLab V2 ile ilişki bulunmalıdır. Projenin kural tabanlı tekrar algoritmasını ve alıştırma puanını açıklarken deneysel öğrenme kazanımı iddiası için ölçüm gerekeceğini belirt.
 
 ## 3. Materyal ve metod
 
@@ -38,13 +38,13 @@ Flutter, Dart, Material 3, Android ve Java araç zincirini listele. MVVM, Provid
 
 ### 3.2 Veri tasarımı
 
-İlişkisel modelin gerekçesini açıkla. Kategoriler, kelimeler, çalışma takvimi, geçmiş, quiz oturumları ve tek yerel profil satırını tanıt. 322 başlangıç girdisinin 108 genel, 107 akademik ve 107 teknik İngilizce girdisinden oluştuğunu göster. Alanları, örnek cümleyi ve ilk açılış aktarımını tanımla.
+İlişkisel modelin gerekçesini açıkla. Kelime, koleksiyon ve birleşik anahtarlı üyelik tablolarını tanıt. Profil, geçmiş, tekrar planı ve quiz kayıtlarının V1 geçişinde nasıl korunduğunu anlat. 322 başlangıç girdisinin 108 genel, 107 akademik ve 107 teknik İngilizce girdisinden oluştuğunu göster. Alanları, örnek cümleyi ve ilk açılış aktarımını tanımla.
 
 ## 4. Uygulama
 
 ### 4.1 Ön yüz tasarımı
 
-Today, Library, Stats ve Settings sekmelerini ve ekranlar arası geçişi göster. Günlük hedef kartı, boş veya hatalı durum mesajları, açık/koyu tema ve animasyon tercihlerini açıkla.
+Home, Library, Add Word, Study ve Stats hedeflerini ve ekranlar arası geçişi göster. Günlük hedef kartı, boş veya hatalı durum mesajları, açık/koyu tema ve animasyon tercihlerini açıkla.
 
 ### 4.2 Veritabanı
 
@@ -52,7 +52,7 @@ Today, Library, Stats ve Settings sekmelerini ve ekranlar arası geçişi göste
 
 ### 4.3 Uygulama arayüzleri
 
-Gerçek Android ekran görüntülerini şekil numarasıyla ekle. Dashboard, kategori/seviye filtreleri, kelime ayrıntısı ve formu, kartın iki yüzü, quiz ve sonuç ekranı, istatistik ve ayarlar için birer açıklama yaz. Görselleri kişisel veri içermeyen demo kayıtlarıyla al.
+Gerçek Android ekran görüntülerini şekil numarasıyla ekle. Home, kişisel koleksiyonlar, ekleme formu, çalışma seçimi, quiz, içe aktarma önizlemesi ve istatistik için birer açıklama yaz. Görselleri kişisel veri içermeyen demo kayıtlarıyla al.
 
 ## 5. Sonuç ve tartışma
 
@@ -70,4 +70,4 @@ Kullanılan resmi kaynakların erişim tarihlerini ve uygun atıf biçimini gir.
 
 ## 7. Ekler
 
-Kurulum adımları, test çıktıları, örnek TSV satırları, demo akışı, cihaz ekran görüntüleri ve gerekiyorsa APK bilgisi. Kaynak kod teslimini ders yönergesine göre ekle. Yapay zekâ desteği beyanı isteniyorsa aracın hangi işlerde kullanıldığını ve öğrencinin bizzat yaptığı doğrulamaları kendi çalışmasına göre yaz.
+Kurulum adımları, test çıktıları, V1 geçiş testi, örnek CSV ve JSON satırları, demo akışı, cihaz ekran görüntüleri ve gerekiyorsa APK bilgisi. Kaynak kod teslimini ders yönergesine göre ekle. Yapay zekâ desteği beyanı isteniyorsa aracın hangi işlerde kullanıldığını ve öğrencinin bizzat yaptığı doğrulamaları kendi çalışmasına göre yaz.
