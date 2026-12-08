@@ -2,66 +2,47 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lexistep/algorithms/quiz.dart';
+import 'package:lexistep/algorithms/writing.dart';
 import 'package:lexistep/models/vocabulary.dart';
-import 'package:lexistep/viewmodels/quiz_view_model.dart';
-
-Word word(int id, String english, String turkish) => Word(
-  id: id,
-  categoryId: 1,
-  english: english,
-  turkish: turkish,
-  example: 'A sentence.',
-  level: Level.beginner,
-  favorite: false,
-);
 
 void main() {
-  final vocabulary = [
-    word(1, 'glass', 'bardak'),
-    word(2, 'glass', 'cam'),
-    word(3, 'window', 'cam'),
-    word(4, 'bread', 'ekmek'),
-    word(5, 'water', 'su'),
-    word(6, 'chair', 'sandalye'),
+  const words = [
+    Word(id: 1, english: 'glass', turkish: 'cam'),
+    Word(id: 2, english: 'window', turkish: 'cam'),
+    Word(id: 3, english: 'bread', turkish: 'ekmek'),
+    Word(id: 4, english: 'water', turkish: 'su'),
   ];
 
-  test('generates unique prompts and four distinct meanings per question', () {
-    final quiz = buildQuiz(vocabulary, random: Random(42));
-    expect(quiz, hasLength(5));
-    expect(quiz.map((item) => item.word.english).toSet(), hasLength(5));
-    for (final question in quiz) {
-      expect(question.options.toSet(), hasLength(4));
-      expect(question.options[question.correctIndex], question.word.turkish);
-      if (question.word.english == 'glass') {
-        expect(
-          question.options.where({'bardak', 'cam'}.contains),
-          hasLength(1),
-        );
-      }
-    }
+  test('test varsayılan olarak Türkçe sorar ve geçerli ikinci cevabı çeldirici yapmaz', () {
+    final quiz = buildQuiz(words, random: Random(42));
+    expect(
+      quiz.map((question) => question.prompt),
+      unorderedEquals(['cam', 'ekmek', 'su']),
+    );
+    final question = quiz.firstWhere((question) => question.prompt == 'cam');
+    expect(question.options.where({'glass', 'window'}.contains), hasLength(1));
+    expect(question.options[question.correctIndex], question.word.english);
   });
 
-  test('honors limit and returns no questions with insufficient options', () {
-    expect(buildQuiz(vocabulary, limit: 2, random: Random(1)), hasLength(2));
-    expect(buildQuiz(vocabulary.take(3).toList()), isEmpty);
+  test('ters yön ve iki seçenekli küçük test çalışır', () {
+    final quiz = buildQuiz([words.first, words.last], reverse: true);
+    expect(quiz, hasLength(2));
+    for (final question in quiz) {
+      expect(question.prompt, question.word.english);
+      expect(question.options, hasLength(2));
+      expect(question.options[question.correctIndex], question.word.turkish);
+    }
+    expect(buildQuiz([words.first]), isEmpty);
     expect(buildQuiz([]), isEmpty);
   });
 
-  test('scores once per question and only finishes a completed quiz', () {
-    final quiz = QuizViewModel(
-      buildQuiz(vocabulary, limit: 2, random: Random(5)),
-    );
-    addTearDown(quiz.dispose);
-    expect(quiz.finish, throwsStateError);
-    quiz.advance();
-    expect(quiz.questionNumber, 1);
-    quiz.select(quiz.question.correctIndex);
-    quiz.select((quiz.question.correctIndex + 1) % 4);
-    quiz.advance();
-    quiz.select((quiz.question.correctIndex + 1) % 4);
-    final result = quiz.finish();
-    expect(result.total, 2);
-    expect(result.correct, 1);
-    expect(result.answers.last.selected, isNot(result.answers.last.correct));
-  });
+  test(
+    'yazma kontrolü boşluğu, noktalama işaretlerini ve Türkçe harfleri işler',
+    () {
+      expect(matchesAnswer('  ICE  CREAM!', ['ice cream']), isTrue);
+      expect(matchesAnswer('IŞIK!', ['ışık'], turkish: true), isTrue);
+      expect(matchesAnswer('!', ['ice']), isFalse);
+      expect(matchesAnswer('light', ['ice']), isFalse);
+    },
+  );
 }

@@ -1,10 +1,16 @@
-# WordLab V2
+# WordLab 3.0.0
 
-WordLab, Türkçe konuşanlar için çevrimdışı İngilizce kelime çalışma uygulamasıdır. Genel, akademik ve teknik İngilizceden 322 başlangıç kelimesi içerir. Kelime ekleyebilir, kişisel koleksiyonlar oluşturabilir ve çalışma geçmişinizi SQLite üzerinde saklayabilirsiniz.
+WordLab, kendi İngilizce kelimelerini kaydedip tekrar edebileceğin çevrimdışı bir Android defteridir. Yeni kurulumda defter ve koleksiyon listesi boş açılır.
 
-## Android kurulumu
+- **Ana Sayfa** — Kelime ekle, iki dilde ara ve kendi koleksiyonlarını yönet.
+- **Öğren** — Tüm defteri veya bir koleksiyonu kartlarla, yazarak ya da çoktan seçmeli sorularla çalış. Varsayılan yön Türkçeden İngilizceye. İngilizce okunuş cihazdaki çevrimdışı sesten çalınır.
+- **Gelişim** — Toplam kelime, öğrenilen kelime, tekrar bekleyen kelime ve bugünkü çalışma sayısını gör.
 
-Projeyi Flutter 3.47.7 ve Dart 3.13.5, JDK 17, Android SDK ve Build Tools 36.0.0 ile derleyin. Flutter yapılandırması NDK 28.2.13676358 kullanır.
+Ana Sayfa’daki dişli simgesinden açık, koyu veya sistem temasını seçebilirsin.
+
+## Derleme ve doğrulama
+
+Flutter ve Android SDK kurulu bir ortamda proje kökünden çalıştır:
 
 ```sh
 flutter pub get
@@ -13,27 +19,14 @@ flutter test
 flutter build apk --release
 ```
 
-Linux'ta FFI testleri sistemin SQLite kitaplığını kullanır (`libsqlite3-0`). Flutter APK'yı `build/app/outputs/flutter-apk/app-release.apk` konumuna yazar.
+APK çıktısı `build/app/outputs/flutter-apk/app-release.apk` yolundadır. Paket kimliği `com.lexistep.lexistep`, sürüm kodu `3` ve en düşük Android API seviyesi `24` olarak ayarlanmıştır. V2 üzerine kurulum için Android aynı imzalama sertifikasını ister. Yerel derlemede V2’nin yayımlanan APK’sında kullanılan geliştirici anahtarını kullan. Önceki sürümlerin Git geçmişi `artifacts/wordlab-v2.bundle` dosyasındadır.
 
-V2 sürümü `2.0.0`, sürüm kodu `2` ve Android paket kimliği `com.lexistep.lexistep` şeklindedir. V1 üzerine kurulum için V1 ile aynı imzalama anahtarını kullanın. Teslim APK'sında V1'in yerel demo imzası kullanılır. Yeni bir bilgisayarda farklı bir debug anahtarıyla derlenen APK mevcut kurulumu güncelleyemez.
+## Proje belgeleri
 
-İngilizce telaffuz ve dinleme alıştırması Android'e kurulu çevrimdışı İngilizce ses paketi gerektirir. Paket kurulunca uçak modunda dinleme denenebilir.
-
-## Uygulama akışı
-
-- **Home** günlük kart hedefini, çalışılabilir kelimeleri, son oluşturulan koleksiyonları ve öğrenme oranını gösterir. Ayarlar sağ üsttedir.
-- **Library** yerleşik ve kişisel kelimeleri ayırır. Arama, sıralama, filtreleme, kaydırarak düzenleme ve çoklu seçim sunar. **Collections** bölümünde kişisel koleksiyonlar yönetilir.
-- **Add Word** ortadaki düğmeyle açılır. İngilizce kelime ve Türkçe anlam zorunludur. CEFR ile çalışma zorluğu ayrı alanlardır.
-- **Study** koleksiyon, zorluk ve oturum boyutu seçtirir. Quiz seçenekleri koleksiyondan gelir. Tek geçerli seçenek varsa yazma ya da kart kullanılabilir.
-- **Stats** günlük ve haftalık etkinliği, seriyi, quiz doğruluğunu, zor kelimeleri, koleksiyon ilerlemesini ve tekrar takvimini gösterir. Güncel tekrar aralığı en az 21 gün olan kelimeler ustalaşmış sayılır.
-
-## Dosyalar ve ders belgeleri
-
-- [CSV, JSON, yapıştırma ve yedek şablonları](docs/IMPORT_TEMPLATE_TR.md)
 - [Mimari ve veri akışı](docs/ARCHITECTURE.md)
-- [SQLite veri modeli, ER diyagramı ve V1 geçişi](docs/DATABASE.md)
-- [Flutter widget rehberi](docs/WIDGET_GUIDE.md)
-- [Türkçe öğrenme rehberi](docs/LEARNING_GUIDE_TR.md)
-- [Sözlü sınav soruları](docs/ORAL_EXAM_TR.md)
-- [Demo akışı](docs/DEMO_SCRIPT_TR.md)
-- [Üniversite final raporu taslağı](docs/REPORT_OUTLINE_TR.md)
+- [SQLite şeması ve geçiş](docs/DATABASE.md)
+- [Öğrenme akışları ve algoritma](docs/LEARNING_GUIDE_TR.md)
+- [Flutter bileşenleri](docs/WIDGET_GUIDE.md)
+- [Sunum akışı](docs/DEMO_SCRIPT_TR.md)
+- [Sözlü sınav hazırlığı](docs/ORAL_EXAM_TR.md)
+- [Rapor taslağı](docs/REPORT_OUTLINE_TR.md)

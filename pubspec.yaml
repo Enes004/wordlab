@@ -1,7 +1,7 @@
 name: lexistep
-description: An offline-first English vocabulary learning app with Turkish translations.
+description: Kişisel İngilizce kelime defteri.
 publish_to: 'none'
-version: 2.0.0+2
+version: 3.0.0+3
 
 environment:
   sdk: ^3.13.5
@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  crypto: ^3.0.7
   flutter_tts: ^4.2.5
   path: ^1.9.1
   provider: ^6.1.5+1
@@ -22,5 +25,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/data/vocabulary.tsv

@@ -1,21 +1,19 @@
-# WordLab V2 sözlü sınav soruları
+# Sözlü sınav hazırlığı
 
-| Soru | Kısa cevap |
-| --- | --- |
-| MVVM katmanları nerede? | Flutter ekranı View, `LearningViewModel` ve `QuizViewModel` durum yöneticileri, `Word` ve `WordCollection` model, `LearningRepository` veriye erişim katmanıdır. |
-| Provider ne zaman ekranı yeniden çizer? | `notifyListeners` çağrısından sonra `watch` kullanan aboneler güncellenir. `read` olay anında erişir. |
-| Ortadaki Add Word nasıl çalışır? | `NavigationBar` seçimi form rotasına yönlendirir. `IndexedStack` önceki sekmenin durumunu saklar. |
-| Hangi alanlar zorunlu? | İngilizce kelime ve Türkçe anlam. Aynı normalleştirilmiş çift yeni kayıt oluşturamaz. |
-| Bir kelime birden çok koleksiyona nasıl girer? | `word_collections` her kelime-koleksiyon çifti için bir satır tutar. İki sütun birlikte birincil anahtardır. |
-| Koleksiyon silinince ne olur? | Yabancı anahtar koleksiyona bağlı üyelikleri siler. Kelime ve tekrar geçmişi kalır. |
-| Kopyalama ve taşıma işlemleri nasıl ayrılır? | İkisi de hedef üyeliği ekler. Taşıma aynı SQLite işleminde kaynak üyeliğini de kaldırır. |
-| V1 yükseltmesinde niçin tablo yeniden kuruluyor? | Eski örnek cümle denetimi boş değeri reddediyordu. Yeniden kurma bu denetimi kaldırır ve bağlı kayıtları aynı kelime kimlikleriyle kopyalar. |
-| Transaction neyi korur? | Birden fazla yazının birlikte tamamlanmasını sağlar. Örneğin kart takvimi yazılıp geçmiş yazımı başarısız olursa ikisi de geri alınır. |
-| İki kelimeli quiz nasıl çalışır? | İki farklı geçerli seçenek yeterlidir. Normalleştirilmiş tekrarlar ve aynı sorunun başka doğru karşılıkları seçilmez. |
-| Yazma cevabı nasıl karşılaştırılır? | Harf büyüklüğü, fazla boşluk ve cümle sonu noktalaması sadeleştirilir. Sonuç kabul edilen İngilizce karşılıklarla karşılaştırılır. |
-| Aralıklı tekrar kuralları nelerdir? | Again 10 dakika ve sıfır gün, Hard küçük bir artış, Easy en az üç gün ve sonra iki kat artış verir. Üst sınır 365 gündür. |
-| Ustalaşma nasıl sayılır? | Güncel tekrar aralığı 21 gün veya üzeridir. Sonraki Again incelemeyi yeniden öğrenme aşamasına alabilir. |
-| Seri ve quiz doğruluğu nereden gelir? | Seri ardışık yerel etkinlik günlerini sayar. Quiz doğruluğu tamamlanan quizlerde toplam doğru sayısının toplam cevaba oranıdır. |
-| İçe aktarma ile geri yükleme arasındaki fark nedir? | İçe aktarma sözcükleri ve üyelikleri birleştirir. Yedek geri yükleme doğrulama ve onaydan sonra tüm yerel tabloları değiştirir. |
-| Dinleme çevrimdışı nasıl çalışır? | Cihazda kurulu, ağ gerektirmeyen bir İngilizce ses seçilir. Kurulu ses yoksa kullanıcıya durum bildirilir. |
-| APK'nın V1 üstüne kurulması neye bağlı? | Paket kimliği ve imza eşleşmeli, sürüm kodu artmalıdır. Veritabanı geçişi açılış sırasında çalışır. |
+**MVVM bu projede nasıl uygulanıyor?** Ekranlar form, liste ve gezinme bileşenlerini sunar. `LearningViewModel` defter durumunu, `StudySession` çalışma adımlarını yönetir. Repository veritabanına erişir. Model sınıfları kelime ve koleksiyon verisini temsil eder.
+
+**Provider ile ChangeNotifier ne yapar?** Provider bir ViewModel örneğini widget ağacına verir. ViewModel, veri değiştiğinde `notifyListeners` çağırır. `context.watch` kullanan ekran yeniden çizilir. İşlem çağrısı için `context.read` yeterlidir.
+
+**Koleksiyon ilişkisi nasıl kurulur?** `word_collections` tablosunda kelime ve koleksiyon kimlikleri birleşik birincil anahtardır. Bu yapı aynı kelimenin birden fazla koleksiyonda yer almasını sağlar. Koleksiyon silinirse üyelik satırları yabancı anahtar kuralıyla silinir ve kelime kaydı kalır.
+
+**Geçiş kullanıcı verisini nasıl koruyor?** Tarihsel anahtar ve özgün satırın SHA-256 özeti birlikte eşleşirse, kişisel değişiklik işareti taşımayan başlangıç kaydı kaldırılır. Kelimenin metni aynı olsa bile başlangıç anahtarı olmayan kişisel kayıt korunur. İşlem başarısız olursa SQLite geçişi geri alır.
+
+**Aralıklı tekrar nasıl çalışıyor?** Repository, kelimenin önceki gün aralığını okuyup puana göre yeni tekrar zamanını hesaplar. Plan ve etkinlik aynı SQLite işleminde yazılır. Öğrenilen kelime sayısı aralığı en az 21 güne ulaşan kayıtları içerir.
+
+**İki kelimeli koleksiyonla test yapılabilir mi?** İki farklı soru ve geçerli çeldirici bulunduğunda iki seçenek kullanılır. Alternatif bir doğru cevap çeldirici yapılmaz. Tek kelime kart ve yazma modunda çalışılabilir.
+
+**Günlük etkinlik nasıl hesaplanır?** Cihazın yerel gününün başlangıcı ve ertesi günün başlangıcı milisaniyeye çevrilir. SQLite bu aralıktaki cevap sayılarını toplar.
+
+**Uygulama çevrimdışı nasıl okur?** Flutter TTS, cihazda yüklü İngilizce sesleri sorgular. Çevrimdışı bir ses varsa kullanır. Kullanılabilir ses yoksa arayüz kısa bir bildirim gösterir.
+
+**Hangi testler neyi kanıtlar?** SQLite testleri şema, geçiş, yabancı anahtar ve işlemleri kontrol eder. Widget testleri Türkçe arayüzde kayıt, koleksiyon ve üç çalışma modunu çalıştırır. Algoritma testleri cevap ve tekrar hesaplarını, ses testi platform kanalına iletilen ses seçimini doğrular.

@@ -12,28 +12,9 @@ class QuizQuestion {
 
   final Word word;
   final bool reverse;
-  String get prompt => reverse ? word.turkish : word.english;
+  String get prompt => reverse ? word.english : word.turkish;
   final List<String> options;
   final int correctIndex;
-}
-
-class QuizAnswer {
-  const QuizAnswer(this.question, this.selectedIndex);
-
-  final QuizQuestion question;
-  final int selectedIndex;
-
-  bool get isCorrect => selectedIndex == question.correctIndex;
-  String get selected => question.options[selectedIndex];
-  String get correct => question.options[question.correctIndex];
-}
-
-class QuizResult {
-  QuizResult(List<QuizAnswer> answers) : answers = List.unmodifiable(answers);
-  final List<QuizAnswer> answers;
-  int get total => answers.length;
-  double get accuracy => total == 0 ? 0 : correct / total;
-  int get correct => answers.where((answer) => answer.isCorrect).length;
 }
 
 List<QuizQuestion> buildQuiz(
@@ -41,12 +22,11 @@ List<QuizQuestion> buildQuiz(
   int limit = 10,
   Random? random,
   bool reverse = false,
-  int minimumOptions = 4,
 }) {
-  String promptFor(Word word) => reverse ? word.turkish : word.english;
-  String answerFor(Word word) => reverse ? word.english : word.turkish;
-  final normalizePrompt = reverse ? normalizeTurkish : normalizeText;
-  final normalizeAnswer = reverse ? normalizeText : normalizeTurkish;
+  String promptFor(Word word) => reverse ? word.english : word.turkish;
+  String answerFor(Word word) => reverse ? word.turkish : word.english;
+  final normalizePrompt = reverse ? normalizeText : normalizeTurkish;
+  final normalizeAnswer = reverse ? normalizeTurkish : normalizeText;
   final generator = random ?? Random();
   final shuffled = words.toList()..shuffle(generator);
   final meaningsByPrompt = <String, Set<String>>{};
@@ -57,7 +37,7 @@ List<QuizQuestion> buildQuiz(
   }
   final usedPrompts = <String>{};
   final questions = <QuizQuestion>[];
-  for (final word in shuffled) {
+  for (final word in words) {
     if (questions.length >= limit) break;
     final prompt = normalizePrompt(promptFor(word));
     if (!usedPrompts.add(prompt)) continue;
@@ -72,7 +52,7 @@ List<QuizQuestion> buildQuiz(
         if (distractors.length == 3) break;
       }
     }
-    if (distractors.length + 1 < minimumOptions) continue;
+    if (distractors.isEmpty) continue;
     final options = [answerFor(word), ...distractors]..shuffle(generator);
     questions.add(
       QuizQuestion(

@@ -3,12 +3,22 @@ import 'package:provider/provider.dart';
 
 import '../models/vocabulary.dart';
 import '../viewmodels/learning_view_model.dart';
-import '../widgets/status_panel.dart';
+import '../widgets/dialogs.dart';
+
+Future<void> openWordForm(
+  BuildContext context, {
+  Word? word,
+  int? collectionId,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => WordFormScreen(word: word, collectionId: collectionId),
+  ),
+);
 
 class WordFormScreen extends StatefulWidget {
-  const WordFormScreen({super.key, this.word, this.initialCollection});
+  const WordFormScreen({super.key, this.word, this.collectionId});
   final Word? word;
-  final int? initialCollection;
+  final int? collectionId;
 
   @override
   State<WordFormScreen> createState() => _WordFormScreenState();
@@ -16,213 +26,182 @@ class WordFormScreen extends StatefulWidget {
 
 class _WordFormScreenState extends State<WordFormScreen> {
   final _form = GlobalKey<FormState>();
-  late final _english = TextEditingController(text: widget.word?.english);
-  late final _turkish = TextEditingController(text: widget.word?.turkish);
-  late final _example = TextEditingController(text: widget.word?.example);
-  late final _optional = {
-    for (final key in wordFields.keys.where((key) => key != 'cefr'))
-      key: TextEditingController(text: widget.word?.fields[key]),
-  };
-  late String _cefr = widget.word?.fields['cefr'] ?? '';
-  Level? _difficulty;
-  int? _category;
-  late final _collections = {
+  late String _turkish = widget.word?.turkish ?? '';
+  late String _english = widget.word?.english ?? '';
+  late String _example = widget.word?.example ?? '';
+  late Set<int> _selected = {
     ...?widget.word?.collectionIds,
-    if (widget.initialCollection case final int id) id,
+    if (widget.collectionId case final int id) id,
   };
+  bool _busy = false;
 
-  @override
-  void dispose() {
-    for (final controller in [
-      _english,
-      _turkish,
-      _example,
-      ..._optional.values,
-    ]) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _save(LearningViewModel model) async {
+  Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final level =
-        _difficulty ??
-        widget.word?.level ??
-        switch (_cefr) {
-          'B1' || 'B2' => Level.intermediate,
-          'C1' || 'C2' => Level.advanced,
-          _ => Level.beginner,
-        };
-    final word = WordDraft(
-      _category ?? widget.word?.categoryId ?? model.categories.first.id,
-      _english.text,
-      _turkish.text,
-      _example.text,
-      level,
-      fields: {
-        'cefr': _cefr,
-        for (final item in _optional.entries) item.key: item.value.text,
-      },
-      collectionIds: _collections,
+    await _submit(
+      (model) => model.saveWord(
+        Word(
+          id: widget.word?.id ?? 0,
+          turkish: _turkish,
+          english: _english,
+          example: _example,
+          collectionIds: _selected,
+        ),
+      ),
     );
-    final saved = await runUiAction(
-      context,
-      () => model.saveWord(word, id: widget.word?.id),
-    );
-    if (mounted && saved) Navigator.pop(context);
   }
 
-  String? _required(String? value) =>
-      value == null || value.trim().isEmpty ? 'Enter a value' : null;
+  Future<void> _delete() async {
+    if (!await confirmDeletion(
+      context,
+      'Kelime silinsin mi?',
+      '“${widget.word!.english}” defterinden silinecek.',
+    )) {
+      return;
+    }
+    if (mounted) await _submit((model) => model.deleteWord(widget.word!.id));
+  }
+
+  Future<void> _submit(Future<void> Function(LearningViewModel) action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action(context.read<LearningViewModel>());
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        showError(context, error);
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _pickCollections(List<WordCollection> collections) async {
+    final selected = {..._selected};
+    final result = await showDialog<Set<int>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Koleksiyon seç'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final collection in collections)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(collection.name),
+                  value: selected.contains(collection.id),
+                  onChanged: (checked) => update(() {
+                    if (checked == true) {
+                      selected.add(collection.id);
+                    } else {
+                      selected.remove(collection.id);
+                    }
+                  }),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, selected),
+              child: const Text('Tamam'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && result != null) setState(() => _selected = result);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final model = context.watch<LearningViewModel>();
+    final collections = context.watch<LearningViewModel>().collections;
+    final selectedNames = [
+      for (final collection in collections)
+        if (_selected.contains(collection.id)) collection.name,
+    ];
     return PopScope(
-      canPop: !model.saving,
+      canPop: !_busy,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            widget.word == null ? 'Add vocabulary' : 'Edit vocabulary',
-          ),
+          title: Text(widget.word == null ? 'Kelime Ekle' : 'Kelimeyi düzenle'),
+          actions: [
+            if (widget.word != null)
+              IconButton(
+                tooltip: 'Kelimeyi sil',
+                onPressed: _busy ? null : _delete,
+                icon: const Icon(Icons.delete_outline),
+              ),
+          ],
         ),
         body: SafeArea(
           child: Form(
             key: _form,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _english,
-                    validator: (value) {
-                      final error = _required(value);
-                      if (error != null) return error;
-                      if (model.words.any(
-                        (word) =>
-                            word.id != widget.word?.id &&
-                            normalizeText(word.english) ==
-                                normalizeText(value!) &&
-                            normalizeTurkish(word.turkish) ==
-                                normalizeTurkish(_turkish.text),
-                      )) {
-                        return 'This word and meaning are already saved';
-                      }
-                      return null;
-                    },
-                    decoration: const InputDecoration(
-                      labelText: 'English word or phrase',
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                TextFormField(
+                  initialValue: _turkish,
+                  enabled: !_busy,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Türkçe anlamı'),
+                  validator: (value) =>
+                      value!.trim().isEmpty ? 'Türkçe anlamı girin.' : null,
+                  onChanged: (value) => _turkish = value,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: _english,
+                  enabled: !_busy,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'İngilizce kelime',
+                  ),
+                  validator: (value) => value!.trim().isEmpty
+                      ? 'İngilizce kelimeyi girin.'
+                      : null,
+                  onChanged: (value) => _english = value,
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: _busy || collections.isEmpty
+                      ? null
+                      : () => _pickCollections(collections),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      selectedNames.isNotEmpty
+                          ? 'Koleksiyon: ${selectedNames.join(', ')}'
+                          : collections.isEmpty
+                          ? 'Koleksiyon (henüz yok)'
+                          : 'Koleksiyon seç (isteğe bağlı)',
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _turkish,
-                    validator: _required,
-                    decoration: const InputDecoration(
-                      labelText: 'Turkish meaning',
-                    ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: _example,
+                  enabled: !_busy,
+                  minLines: 2,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Örnek cümle (isteğe bağlı)',
+                    alignLabelWithHint: true,
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Optional details',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _example,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Example sentences',
-                    ),
-                  ),
-                  for (final entry in _optional.entries) ...[
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: entry.value,
-                      maxLines:
-                          entry.key == 'example_translation' ||
-                              entry.key == 'notes'
-                          ? 2
-                          : 1,
-                      decoration: InputDecoration(
-                        labelText: wordFields[entry.key],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: cefrLevels.contains(_cefr) ? _cefr : '',
-                    decoration: const InputDecoration(labelText: 'CEFR'),
-                    items: [
-                      const DropdownMenuItem(
-                        value: '',
-                        child: Text('Unspecified'),
-                      ),
-                      for (final item in cefrLevels)
-                        DropdownMenuItem(value: item, child: Text(item)),
-                    ],
-                    onChanged: (value) => _cefr = value ?? '',
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<Level>(
-                    initialValue: widget.word?.level,
-                    decoration: const InputDecoration(
-                      labelText: 'Study difficulty',
-                    ),
-                    items: [
-                      const DropdownMenuItem(child: Text('Default')),
-                      for (final item in Level.values)
-                        DropdownMenuItem(value: item, child: Text(item.label)),
-                    ],
-                    onChanged: (value) => _difficulty = value,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue:
-                        widget.word?.categoryId ?? model.categories.first.id,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Topic'),
-                    items: [
-                      for (final category in model.categories)
-                        DropdownMenuItem(
-                          value: category.id,
-                          child: Text(category.name),
-                        ),
-                    ],
-                    onChanged: (value) => _category = value,
-                  ),
-                  if (model.collections.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      'Collections',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    for (final collection in model.collections)
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(collection.name),
-                        value: _collections.contains(collection.id),
-                        onChanged: (value) => setState(() {
-                          if (value == true) {
-                            _collections.add(collection.id);
-                          } else {
-                            _collections.remove(collection.id);
-                          }
-                        }),
-                      ),
-                  ],
-                ],
-              ),
+                  onChanged: (value) => _example = value,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _busy ? null : _save,
+                  child: const Text('Kaydet'),
+                ),
+              ],
             ),
-          ),
-        ),
-        bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: FilledButton(
-            onPressed: model.saving ? null : () => _save(model),
-            child: Text(model.saving ? 'Saving…' : 'Save word'),
           ),
         ),
       ),

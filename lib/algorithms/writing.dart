@@ -1,10 +1,16 @@
 import '../models/vocabulary.dart';
 
-String _normalizeAnswer(String text) =>
-    normalizeText(text.trim().replaceAll(RegExp(r'^[.!?,…]+|[.!?,…]+$'), ''));
+bool matchesAnswer(
+  String input,
+  Iterable<String> validAnswers, {
+  bool turkish = false,
+}) {
+  String normalize(String text) {
+    final trimmed = text.trim().replaceAll(RegExp(r'^[.!?,…]+|[.!?,…]+$'), '');
+    return turkish ? normalizeTurkish(trimmed) : normalizeText(trimmed);
+  }
 
-bool matchesAnswer(String input, Iterable<String> validAnswers) {
-  final normalized = _normalizeAnswer(input);
+  final normalized = normalize(input);
   return normalized.isNotEmpty &&
-      validAnswers.any((answer) => _normalizeAnswer(answer) == normalized);
+      validAnswers.any((answer) => normalize(answer) == normalized);
 }

@@ -1,72 +1,55 @@
-# WordLab V2 SQLite modeli
+# WordLab V3 veritabanı
+
+Veri Android’in uygulamaya özel dizinindeki `lexistep.db` dosyasında saklanır. Şema sürümü 3’tür. Yeni veritabanında varsayılan tema tercihi dışında başlangıç verisi yoktur.
 
 ```mermaid
 erDiagram
-    CATEGORIES ||--o{ WORDS : classifies
-    WORDS ||--o{ WORD_COLLECTIONS : belongs
-    COLLECTIONS ||--o{ WORD_COLLECTIONS : contains
-    WORDS ||--o| WORD_PROGRESS : schedules
-    WORDS o|--o{ REVIEW_HISTORY : reviewed
-    WORDS ||--o| WORD_MISTAKES : accumulates
+    WORDS ||--o{ WORD_COLLECTIONS : "üyelik"
+    COLLECTIONS ||--o{ WORD_COLLECTIONS : "üye kelime"
+    WORDS ||--o| WORD_PROGRESS : "tekrar planı"
+    WORDS o|--o{ ACTIVITY : "çalışma kaydı"
+    WORDS {
+        int id PK
+        string turkish
+        string english
+        string example
+    }
+    COLLECTIONS {
+        int id PK
+        string name
+    }
     WORD_COLLECTIONS {
-        int word_id PK, FK
-        int collection_id PK, FK
+        int word_id PK,FK
+        int collection_id PK,FK
     }
-    PROFILE {
-        int id PK
-        text name
-        int daily_goal
-        text appearance
+    WORD_PROGRESS {
+        int word_id PK,FK
+        int interval_days
+        int due_at
     }
-    QUIZ_SESSIONS {
+    ACTIVITY {
         int id PK
-        int completed_at
+        int word_id FK
+        int occurred_at
+        string kind
+        string rating
         int total
         int correct
     }
-    PRACTICE_HISTORY {
+    PREFERENCES {
         int id PK
-        int practiced_at
-        int correct
+        string appearance
     }
 ```
 
-| Tablo | İçerik ve silme davranışı |
-| --- | --- |
-| `categories` | V1 genel, akademik ve teknik sınıfları. |
-| `words` | İki dil, örnekler, zorluk, CEFR, favori, sözcük türü, örnek çevirileri, eş ve zıt anlamlar, kişisel notlar. `seed_key` yerleşik kaynağı gösterir. |
-| `collections` | Kişisel ad, açıklama, simge ve renk. |
-| `word_collections` | Birleşik birincil anahtar aynı üyeliğin iki kez yazılmasını engeller. Her iki yabancı anahtar `ON DELETE CASCADE` kullanır. Koleksiyon silinince yalnızca üyelikler silinir. |
-| `word_progress` | Kelime başına tekrar aralığı ve UTC epoch milisaniye cinsinden tekrar tarihi. Kelime silinince takvim silinir. |
-| `review_history` | Kart puanı ve zamanı. Kelime silinince `word_id` boşaltılır ve geçmiş sayımlarda kalır. |
-| `quiz_sessions` | Her tamamlanan çoktan seçmeli oturumun doğru ve toplam cevap sayısı. |
-| `word_mistakes` | Quiz, yazma ve dinleme yanlışları için kelime başına toplam. Kartlardaki Again sayısı ayrıca geçmişten hesaplanır. |
-| `practice_history` | Gönderilen yazma veya dinleme cevabının zamanı ve doğru/yanlış sonucu. |
-| `profile` | Tek satırda isim, günlük hedef ve görünüm tercihi. |
+`word_collections` bir kelimeyi birden çok koleksiyona bağlar. Koleksiyon silinince üyelikler kalkar ve kelimeler kalır. Kelime silinince üyelikler ve tekrar planı silinir. Günlük çalışma kaydının kelime bağlantısı boşaltılır, etkinliğin kendisi korunur.
 
-Kopyalama hedefe üyelik ekler. Taşıma aynı işlemde hedefi ekler ve yalnızca kaynak üyeliğini kaldırır. Diğer koleksiyonlar, kelime ve tekrar geçmişi korunur.
+## Eski verinin geçişi
 
-```sql
-SELECT c.name, COUNT(wc.word_id) AS words,
-       SUM(CASE WHEN p.interval_days >= 21 THEN 1 ELSE 0 END) AS mastered
-FROM collections c
-LEFT JOIN word_collections wc ON wc.collection_id = c.id
-LEFT JOIN word_progress p ON p.word_id = wc.word_id
-GROUP BY c.id, c.name;
-```
+1. SQLite eski tabloları yeniden adlandırır ve yeni şemayı kurar. sqflite tüm yükseltmeyi tek işlemde çalıştırır.
+2. Başlangıç kelimesini kaldırmak için tarihsel `seed_key` ve özgün satır özeti birlikte doğrulanır. Özet kategori kimliği, eski düzey, İngilizce kelime, Türkçe anlam ve örnek cümleyi kapsar. V3, özgün kelime listesinin yerine yalnızca bu SHA-256 özetlerini taşır.
+3. Anahtarı bulunmayan veya tanınmayan satırlar, içeriği değişen satırlar, V2 ek alanlarında değer bulunan kelimeler, favoriler ve koleksiyon üyeleri korunur. Aynı metni kendisi kaydetmiş kullanıcının satırı kendi kimliğiyle taşınır.
+4. Korunan kelimenin kimliği, örneği, üyelikleri ve tekrar planı taşınır. V2 tekrar kayıtları, yazma denemeleri ve test sonuçları `activity` tablosuna aktarılır. Eski test ve yazma kayıtları kelime bağlantısını içermediği için bu kayıtların `word_id` değeri boştur. Başlangıç kelimesine ait tekrar geçmişi, bağlantısı boş bir etkinlik olarak kalır. V2’de korunan kelimelere ait tarihsiz hata sayaçları da saklanır ve bugünkü çalışma sayısına eklenmez.
+5. Tema tercihi taşınır ve eski şema kaldırılır. V3’te desteklenmeyen alanların değerleri yeni şemaya aktarılmaz.
 
-## V1 → V2 geçişi
-
-1. Uygulama aynı `lexistep.db` dosyasını şema sürümü 2 ile açar. SQLite yabancı anahtarları bağlantı kurulurken etkinleştirilir.
-2. Tek transaction içinde eski kelime ve bağlı geçmiş tabloları geçici adlara alınır. Yeni kelime tablosu boş örneğe izin verir. Kelime kimlikleri, kaynakları, örnekler, seviyeler ve favoriler aynı değerlerle kopyalanır.
-3. Plan ve değerlendirme geçmişi eski kimlikleriyle kopyalanır. Geçici tablolar kaldırılır, geçmiş indeksleri yeniden kurulur. İsteğe bağlı alanlar boş değerle, koleksiyon ve yeni pratik tabloları boş olarak başlar. V1 profil ve quiz tablolarına değişiklik uygulanmaz.
-4. Yükseltmede başlangıç kelimeleri tekrar eklenmez. Önceden silinmiş kelimeler geri gelmez. İşlem hata alırsa değişiklikler birlikte geri alınır.
-
-`test/fixtures/v1.sql` teslim edilen V1 şemasını içerir. Geçiş testi gerçek SQLite dosyasında aynı kimlikleri, favoriyi, profili, planı, kelimesi silinmiş geçmişi, quiz doğruluğunu, yabancı anahtar kontrolünü ve yeniden açılmayı doğrular.
-
-## İstatistik ölçütleri
-
-- **Yeni** bir kart değerlendirme planı bulunmayan kelimedir. **Öğreniliyor** planı olan ve aralığı 21 günden kısa kelimedir. **Ustalaşmış** güncel aralığı en az 21 gün olan kelimedir. Again aralığı sıfırladığında kelime öğreniliyor durumuna dönebilir.
-- Günlük hedef yalnızca kart değerlendirmelerini sayar. Genel etkinlik her kart puanını, bitirilen her quizi ve gönderilen her yazma veya dinleme cevabını sayar. Haftalık görünüm son yedi yerel takvim gününü kapsar.
-- Seri, bugün etkinlik varsa bugünden, aksi durumda dünden geriye doğru etkinlik bulunan ardışık günlerin sayısıdır. Tekrar takvimi kart değerlendirmelerini gösterir.
-- Quiz doğruluğu tamamlanan quizlerde toplam doğru cevabın toplam cevaba oranıdır. V1 quizleri kelime bazında yanlışları saklamadığı için bu quizlerden zor kelime kaydı çıkarılamaz.
+Geçişin tamamlanması hata alırsa SQLite işlemi geri alır. V3 bir kaydın geçmişte düzenlenip tamamen özgün hâline getirildiğini, V2’de düzenleme zamanı tutulmadığı için ayırt edemez.

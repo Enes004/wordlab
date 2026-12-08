@@ -1,16 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/vocabulary.dart';
 import '../viewmodels/learning_view_model.dart';
-import '../widgets/status_panel.dart';
-import 'dashboard_screen.dart';
+import '../widgets/dialogs.dart';
 import 'library_screen.dart';
-import 'settings_screen.dart';
-import 'statistics_screen.dart';
 import 'study_screen.dart';
-import 'word_form_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -19,126 +14,134 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _selected = 0;
-  late final AppLifecycleListener _lifecycle;
-  late final Timer _calendarTimer;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _refreshDay);
-    _calendarTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _refreshDay(),
-    );
-  }
-
-  void _refreshDay() {
-    unawaited(
-      runUiAction(
-        context,
-        context.read<LearningViewModel>().refreshDay,
-        failure: 'Could not refresh daily progress.',
-      ),
-    );
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
-    _calendarTimer.cancel();
-    _lifecycle.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    try {
+      await context.read<LearningViewModel>().refresh();
+    } catch (error) {
+      if (mounted) showError(context, error);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
-    const titles = ['WordLab', 'Library', 'Add Word', 'Study', 'Statistics'];
-    final saving = context.select((LearningViewModel model) => model.saving);
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(titles[_selected]),
-        actions: [
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(const ['WordLab', 'Öğren', 'Gelişim'][_selected]),
+      actions: [
+        if (_selected == 0)
           IconButton(
-            tooltip: 'Settings',
+            tooltip: 'Tema ayarları',
+            onPressed: _chooseTheme,
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Settings')),
-                  body: const SettingsScreen(),
-                ),
-              ),
-            ),
           ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: IndexedStack(
-          index: _selected,
-          children: const [
-            DashboardScreen(),
-            LibraryScreen(),
-            SizedBox.shrink(),
-            StudyScreen(),
-            StatisticsScreen(),
+      ],
+    ),
+    body: IndexedStack(
+      index: _selected,
+      children: const [HomeScreen(), StudyScreen(), _ProgressScreen()],
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: _selected,
+      onDestinationSelected: (index) {
+        setState(() => _selected = index);
+        if (index == 2) _refresh();
+      },
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: 'Ana Sayfa',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.school_outlined),
+          selectedIcon: Icon(Icons.school),
+          label: 'Öğren',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.insights_outlined),
+          selectedIcon: Icon(Icons.insights),
+          label: 'Gelişim',
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _chooseTheme() async {
+    final model = context.read<LearningViewModel>();
+    final selected = await showModalBottomSheet<Appearance>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            for (final (value, label) in const [
+              (Appearance.system, 'Sistem teması'),
+              (Appearance.light, 'Açık tema'),
+              (Appearance.dark, 'Koyu tema'),
+            ])
+              ListTile(
+                title: Text(label),
+                trailing: value == model.appearance
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () => Navigator.pop(context, value),
+              ),
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selected,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (index) {
-          if (index == 2) {
-            if (!saving) {
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const WordFormScreen()),
-              );
-            }
-          } else {
-            setState(() => _selected = index);
-          }
-        },
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: 'Library',
-          ),
-          NavigationDestination(
-            tooltip: 'Add word',
-            icon: Container(
-              width: 54,
-              height: 34,
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Icon(Icons.add, color: scheme.onPrimary),
+    );
+    if (!mounted || selected == null) return;
+    try {
+      await model.setAppearance(selected);
+    } catch (error) {
+      if (mounted) showError(context, error);
+    }
+  }
+}
+
+class _ProgressScreen extends StatelessWidget {
+  const _ProgressScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<LearningViewModel>();
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        for (final (label, value) in [
+          ('Toplam kelime', model.words.length),
+          ('Öğrenilen kelime', model.learned),
+          ('Tekrar bekleyen kelime', model.due),
+          ('Bugün çalışılan soru', model.dailyActivity),
+        ])
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(label),
+            trailing: Text(
+              '$value',
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
-            label: 'Add Word',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.school_outlined),
-            selectedIcon: Icon(Icons.school),
-            label: 'Study',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights),
-            label: 'Stats',
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

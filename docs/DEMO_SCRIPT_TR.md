@@ -1,10 +1,9 @@
-# WordLab V2 demo akışı
+# WordLab V3 sunum akışı
 
-1. **Açılış ve gezinti.** WordLab simgesini gösterin. Home, Library, Add Word, Study ve Stats arasında geçiş yapın. Ayarlardan açık veya koyu görünümü seçin.
-2. **Koleksiyon ve kelime ekleme.** Library'de “Seyahat” ve “Sınav” adlı koleksiyonlar oluşturun. Renk, simge ve açıklama seçin. Ortadaki Add Word ile “departure / kalkış” örneğini ekleyin. İki koleksiyonu da işaretleyin.
-3. **Düzenleme ve arama.** “kalkış” ile arayın. Menüden düzenleyin ve aynı kelime-anlam çiftinin tekrar eklenmesini deneyin. Yerleşik ve kişisel filtrelerinin değişimini gösterin.
-4. **Üyelikler ve silme.** İki koleksiyonda aynı kelimeyi açın. Kopyalama ile ikinci bir üyelik ekleyin veya bir koleksiyondaki kelimeyi diğerine taşıyın. Koleksiyonu silip kelimeyi Library'de arayın. Bir deneme kelimesini çoklu seçimle silin ve çıkan onayı gösterin.
-5. **Öğrenme.** Study'de bir koleksiyon, zorluk ve oturum boyutu seçin. Bir kartı açın ve Easy ile puanlayın. İki yönlü quizden birini tamamlayın. Yazma alıştırmasında farklı büyük/küçük harf kullanın. Hazır bir Android çevrimdışı ses paketi varsa dinleme pratiğini uçak modunda deneyin.
-6. **İstatistik.** Home günlük hedefindeki değişimi ve Stats ekranında quiz doğruluğunu, gün etkinliğini, zor kelimeleri ve takvimi gösterin. Ustalaşma eşiğini 21 günlük güncel aralıkla açıklayın.
-7. **Dosyalar.** Bir kelimeyi sekmeyle veya `word | anlam` biçiminde yapıştırın. Önizlemede yinelenen ve geçersiz satırları bulun. Android dosya seçicisiyle tam yedek oluşturun. Geri yükleme demosunu örnek verili bir kurulumda yapın.
-8. **Teknik kapanış.** ER diyagramında `word_collections` birleşik anahtarını, V1 geçiş testini ve V1/V2 APK paket-imza karşılaştırmasını gösterin.
+1. Temiz kurulumda Ana Sayfa’yı aç. Defterin ve koleksiyonların boş başladığını göster.
+2. “Gezi” koleksiyonunu oluştur. **Kelime Ekle** ile Türkçe “tren”, İngilizce “train”, koleksiyon “Gezi” ve isteğe bağlı bir örnek cümle kaydet. Ardından “bilet / ticket” ekle.
+3. Tüm kelimeler ekranında “tren” ile ara. Sonuca dokunup örnek cümleyi düzenle. Silme onayını aç ve vazgeç.
+4. Gezi koleksiyonunun adını değiştir. Öğren sekmesinde koleksiyonu seç. Bir kartı aç, İngilizce okunuşu dinle ve Kolay’a bas.
+5. Yazma alıştırmasında İngilizce cevabı yaz. İki kelimeyle çoktan seçmeli testi başlat. Ters yön anahtarıyla soru dilini değiştir.
+6. Gelişim sekmesinde dört değeri göster. Ana Sayfa’daki dişli simgesinden koyu temayı seç.
+7. Mimari ve ER diyagramlarında bir kelimenin formdan SQLite’a gidişini göster. Geçiş testindeki kişisel ve özgün başlangıç satırlarının nasıl ayrıldığını açıkla.

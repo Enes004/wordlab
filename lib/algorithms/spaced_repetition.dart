@@ -1,9 +1,9 @@
 import 'dart:math';
 
 enum ReviewRating {
-  again('Again'),
-  hard('Hard'),
-  easy('Easy');
+  again('Tekrar'),
+  hard('Zor'),
+  easy('Kolay');
 
   const ReviewRating(this.label);
   final String label;

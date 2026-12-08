@@ -1,142 +1,244 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lexistep/algorithms/quiz.dart';
 import 'package:lexistep/algorithms/spaced_repetition.dart';
 import 'package:lexistep/database/app_database.dart';
-import 'package:lexistep/models/profile.dart';
 import 'package:lexistep/models/vocabulary.dart';
 import 'package:lexistep/repositories/learning_repository.dart';
-import 'package:path/path.dart' as path;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   sqfliteFfiInit();
-  late Directory directory;
-  late String location;
-  late Database database;
-  late LearningRepository repository;
+  final factory = databaseFactoryFfi;
 
-  Future<Database> open() => AppDatabase.open(
-    factory: databaseFactoryFfiNoIsolate,
-    location: location,
-    loadSeed: () => File('assets/data/vocabulary.tsv').readAsString(),
-  );
-
-  setUp(() async {
-    directory = await Directory.systemTemp.createTemp('lexistep_test');
-    location = path.join(directory.path, 'test.db');
-    database = await open();
-    repository = LearningRepository(database);
+  test('yeni V3 veritabanı boş açılır', () async {
+    final db = await AppDatabase.open(
+      factory: factory,
+      location: inMemoryDatabasePath,
+    );
+    addTearDown(db.close);
+    final repository = LearningRepository(db);
+    expect(await db.getVersion(), 3);
+    expect(await repository.words(), isEmpty);
+    expect(await repository.collections(), isEmpty);
+    expect(await repository.dailyActivity(DateTime.now()), 0);
   });
 
-  tearDown(() async {
-    await database.close();
-    await directory.delete(recursive: true);
-  });
+  for (final version in [1, 2]) {
+    test('V$version geçişi kişisel kayıtları ve geçmişi korur', () async {
+      final temp = await Directory.systemTemp.createTemp('wordlab-migration');
+      addTearDown(() => temp.delete(recursive: true));
+      final location = '${temp.path}/lexistep.db';
+      final now = DateTime.now();
+      final time = now.millisecondsSinceEpoch;
+      final old = await factory.openDatabase(
+        location,
+        options: OpenDatabaseOptions(
+          version: version,
+          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+          onCreate: (db, _) async {
+            var sql = await File('test/fixtures/v1.sql').readAsString();
+            if (version == 2) {
+              sql =
+                  sql.replaceFirst(
+                    'example TEXT NOT NULL CHECK(length(trim(example)) > 0)',
+                    "example TEXT NOT NULL DEFAULT ''",
+                  ) +
+                  await File('test/fixtures/v2.sql').readAsString();
+            }
+            for (final statement
+                in sql.split(';').where((value) => value.trim().isNotEmpty)) {
+              await db.execute(statement);
+            }
+          },
+        ),
+      );
+      const original = {
+        'category_id': 1,
+        'level': 'beginner',
+        'english': 'airport',
+        'turkish': 'havalimanı',
+        'example': 'We arrived at the airport before sunrise.',
+      };
+      await old.insert('words', {...original, 'id': 1, 'seed_key': '1-001'});
+      await old.insert('words', {...original, 'id': 2});
+      await old.insert('words', {
+        ...original,
+        'id': 3,
+        'seed_key': '1-002',
+        'english': 'edited',
+      });
+      await old.insert('words', {...original, 'id': 4, 'seed_key': 'unknown'});
+      await old.insert('words', {
+        'id': 5,
+        'seed_key': '1-003',
+        'category_id': 1,
+        'level': 'beginner',
+        'english': 'afternoon',
+        'turkish': 'öğleden sonra',
+        'example': 'I usually walk in the afternoon.',
+        if (version == 1) 'favorite': 1,
+      });
+      if (version == 2) {
+        for (final id in [1, 2]) {
+          await old.insert('collections', {
+            'id': id,
+            'name': 'Koleksiyon $id',
+            'description': '',
+            'icon': 0,
+            'color': 0,
+          });
+          await old.insert('word_collections', {
+            'word_id': 5,
+            'collection_id': id,
+          });
+        }
+        await old.insert('word_mistakes', {'word_id': 2, 'misses': 3});
+        await old.insert('practice_history', {
+          'practiced_at': time,
+          'correct': 0,
+        });
+      }
+      for (final id in [1, 2]) {
+        await old.insert('word_progress', {
+          'word_id': id,
+          'interval_days': 24,
+          'due_at': time,
+        });
+        await old.insert('review_history', {
+          'word_id': id,
+          'reviewed_at': time,
+          'rating': 'easy',
+        });
+      }
+      await old.insert('quiz_sessions', {
+        'completed_at': time,
+        'total': 3,
+        'correct': 2,
+      });
+      await old.update('profile', {'appearance': 'dark'});
+      await old.close();
+
+      final db = await AppDatabase.open(factory: factory, location: location);
+      final repository = LearningRepository(db);
+      final words = await repository.words();
+      expect(words.map((word) => word.id), unorderedEquals([2, 3, 4, 5]));
+      expect(words.singleWhere((word) => word.id == 2).mastered, isTrue);
+      expect(await repository.appearance(), Appearance.dark);
+      expect(await repository.dailyActivity(now), version == 2 ? 6 : 5);
+      expect(
+        await db.query(
+          'activity',
+          columns: ['word_id'],
+          where: "kind = 'review'",
+          orderBy: 'id',
+        ),
+        [
+          {'word_id': null},
+          {'word_id': 2},
+        ],
+      );
+      if (version == 2) {
+        expect(await repository.collections(), hasLength(2));
+        final legacy = (await db.query(
+          'activity',
+          where: "kind = 'legacy_mistakes'",
+        )).single;
+        expect(legacy['word_id'], 2);
+        expect(legacy['total'], 3);
+        expect(legacy['occurred_at'], isNull);
+        expect(words.singleWhere((word) => word.id == 5).collectionIds, {1, 2});
+      }
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      final tables = await db.query(
+        'sqlite_master',
+        columns: ['name'],
+        where: "type = 'table'",
+      );
+      expect(
+        tables.map((row) => row['name']),
+        unorderedEquals([
+          'words',
+          'collections',
+          'word_collections',
+          'word_progress',
+          'activity',
+          'preferences',
+          'sqlite_sequence',
+        ]),
+      );
+      await db.close();
+      final reopened = await AppDatabase.open(
+        factory: factory,
+        location: location,
+      );
+      addTearDown(reopened.close);
+      expect(await LearningRepository(reopened).words(), hasLength(4));
+    });
+  }
 
   test(
-    'seed is unique, valid, and opening twice preserves edits and deletions',
+    'kelime ve koleksiyon CRUD üyelikleri ve tekrar geçmişini korur',
     () async {
-      final words = await repository.words();
-      expect(words.length, greaterThanOrEqualTo(300));
-      expect(
-        words.map((word) => word.english).toSet(),
-        hasLength(words.length),
+      final db = await AppDatabase.open(
+        factory: factory,
+        location: inMemoryDatabasePath,
       );
-      expect(words.map((word) => word.categoryId).toSet(), {1, 2, 3});
-      expect(words.map((word) => word.level).toSet(), Level.values.toSet());
-      await repository.deleteWord(words.first.id);
-      await repository.setFavorite(words.last.id, true);
-      await database.close();
-      database = await open();
-      repository = LearningRepository(database);
-      expect(await repository.words(), hasLength(words.length - 1));
-      expect((await repository.words()).last.favorite, isTrue);
+      addTearDown(db.close);
+      final repository = LearningRepository(db);
+      await repository.saveCollection(const WordCollection(0, 'Ev'));
+      await repository.saveCollection(const WordCollection(0, 'Gezi'));
+      final ids = (await repository.collections())
+          .map((collection) => collection.id)
+          .toSet();
+      await repository.saveWord(
+        Word(id: 0, turkish: 'ev', english: 'home', collectionIds: ids),
+      );
+      final word = (await repository.words()).single;
+      final now = DateTime.now();
+      await repository.recordReview(
+        word.id,
+        ReviewRating.easy,
+        StudyMode.flashcards,
+        now,
+      );
+      await repository.saveWord(
+        Word(
+          id: word.id,
+          turkish: 'ev',
+          english: 'house',
+          example: 'This is my house.',
+          collectionIds: ids,
+        ),
+      );
+      await repository.saveCollection(WordCollection(ids.first, 'Ev işleri'));
+      final edited = (await repository.words()).single;
+      expect(edited.english, 'house');
+      expect(edited.example, 'This is my house.');
+      expect(edited.intervalDays, 3);
+      expect(edited.collectionIds, ids);
+      await repository.deleteCollection(ids.first);
+      expect((await repository.words()).single.collectionIds, {ids.last});
+      await repository.deleteWord(word.id);
+      expect(await repository.words(), isEmpty);
+      expect(await db.query('word_progress'), isEmpty);
+      expect(await repository.dailyActivity(now), 1);
     },
   );
 
-  test('creates, reads, updates, favorites and deletes a word', () async {
-    await repository.saveWord(
-      const WordDraft(1, ' zzz ', 'örnek', 'A test.', Level.beginner),
+  test('başarısız üyelik ataması kelimeyi kısmen kaydetmez', () async {
+    final db = await AppDatabase.open(
+      factory: factory,
+      location: inMemoryDatabasePath,
     );
-    var word = (await repository.words()).last;
-    expect(word.english, 'zzz');
-    await repository.setFavorite(word.id, true);
-    await repository.saveWord(
-      const WordDraft(2, 'zzz', 'deneme', 'Another test.', Level.advanced),
-      id: word.id,
-    );
-    word = (await repository.words()).last;
-    expect(word.categoryId, 2);
-    expect(word.level, Level.advanced);
-    expect(word.turkish, 'deneme');
-    expect(word.favorite, isTrue);
-    await repository.deleteWord(word.id);
-    expect(
-      (await repository.words()).any((item) => item.id == word.id),
-      isFalse,
-    );
-  });
-
-  test('enforces relationships and persists profile settings', () async {
+    addTearDown(db.close);
+    final repository = LearningRepository(db);
     await expectLater(
       repository.saveWord(
-        const WordDraft(99, 'test', 'deneme', 'A test.', Level.beginner),
+        const Word(id: 0, turkish: 'ev', english: 'home', collectionIds: {99}),
       ),
       throwsA(isA<DatabaseException>()),
     );
-    await repository.saveProfile(
-      const Profile(name: 'Ada', dailyGoal: 8, appearance: Appearance.dark),
-    );
-    final profile = await repository.profile();
-    expect(profile.name, 'Ada');
-    expect(profile.dailyGoal, 8);
-    expect(profile.appearance, Appearance.dark);
-  });
-  test(
-    'persists due dates, preserves history, and counts local day boundaries',
-    () async {
-      final word = (await repository.words()).first;
-      final midnight = DateTime(2026, 12, 6);
-      final yesterday = midnight.subtract(const Duration(milliseconds: 1));
-      await repository.recordReview(word.id, ReviewRating.hard, yesterday);
-      final review = await repository.recordReview(
-        word.id,
-        ReviewRating.easy,
-        midnight,
-      );
-      expect(review.schedule.intervalDays, 3);
-      expect(review.stats.reviewsToday, 1);
-      expect(review.stats.totalReviews, 2);
-      final scheduled = (await repository.words()).first;
-      expect(scheduled.dueAt, review.schedule.dueAt);
-      await repository.deleteWord(word.id);
-      expect(await database.query('word_progress'), isEmpty);
-      expect((await repository.statistics(midnight)).totalReviews, 2);
-      expect(
-        (await database.query('review_history'))
-            .every((row) => row['word_id'] == null),
-        isTrue,
-      );
-      await expectLater(
-        repository.recordReview(word.id, ReviewRating.easy, midnight),
-        throwsA(isA<DatabaseException>()),
-      );
-      expect((await repository.statistics(midnight)).totalReviews, 2);
-    },
-  );
-
-  test('quiz accuracy aggregates actual correct answers and totals', () async {
-    final words = await repository.words();
-    final quiz = buildQuiz(words, limit: 2);
-    final result = QuizResult([
-      QuizAnswer(quiz[0], quiz[0].correctIndex),
-      QuizAnswer(quiz[1], (quiz[1].correctIndex + 1) % 4),
-    ]);
-    final stats = await repository.recordQuiz(result, DateTime.now());
-    expect(stats.quizAnswers, 2);
-    expect(stats.correctAnswers, 1);
-    expect(stats.totalReviews, 0);
+    expect(await repository.words(), isEmpty);
   });
 }

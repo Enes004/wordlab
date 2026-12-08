@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'database/app_database.dart';
-import 'models/profile.dart';
+import 'models/vocabulary.dart';
 import 'repositories/learning_repository.dart';
 import 'screens/app_shell.dart';
 import 'theme/app_theme.dart';
 import 'viewmodels/learning_view_model.dart';
-import 'widgets/status_panel.dart';
 
 void main() => runApp(const WordLabApp());
 
@@ -21,14 +21,7 @@ class WordLabApp extends StatefulWidget {
 }
 
 class _WordLabAppState extends State<WordLabApp> {
-  late Future<LearningViewModel> _startup = _start();
-
-  Future<LearningViewModel> _start() {
-    final startup = _load();
-    // A quick failure can precede the next build (erken hata).
-    startup.ignore();
-    return startup;
-  }
+  late Future<LearningViewModel> _startup = _load();
 
   Future<LearningViewModel> _load() async {
     if (widget.loadModel != null) return widget.loadModel!();
@@ -45,72 +38,42 @@ class _WordLabAppState extends State<WordLabApp> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<LearningViewModel>(
-      future: _startup,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done &&
-            snapshot.hasData) {
-          return ChangeNotifierProvider(
-            create: (_) => snapshot.requireData,
-            child: const _LearningApp(),
-          );
-        }
-        return MaterialApp(
-          title: 'WordLab',
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          debugShowCheckedModeBanner: false,
-          home: Scaffold(
-            body: SafeArea(
-              child:
-                  snapshot.connectionState == ConnectionState.done &&
-                      snapshot.hasError
-                  ? StatusPanel(
-                      icon: Icons.storage_outlined,
-                      title: 'Could not open WordLab',
-                      message:
-                          'The local vocabulary database could not be loaded.',
-                      action: FilledButton(
-                        onPressed: () {
-                          final startup = _start();
-                          setState(() {
-                            _startup = startup;
-                          });
-                        },
-                        child: const Text('Retry'),
-                      ),
-                    )
-                  : Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.science_outlined,
-                            size: 44,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'WordLab',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          const CircularProgressIndicator(
-                            semanticsLabel: 'Opening WordLab',
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
-          ),
+  Widget build(BuildContext context) => FutureBuilder<LearningViewModel>(
+    future: _startup,
+    builder: (context, snapshot) {
+      if (snapshot.hasData) {
+        return ChangeNotifierProvider(
+          create: (_) => snapshot.requireData,
+          child: const _LearningApp(),
         );
-      },
-    );
-  }
+      }
+      return _app(
+        ThemeMode.system,
+        Scaffold(
+          body: Center(
+            child: snapshot.hasError
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Kelime defteri açılamadı.'),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: () => setState(() => _startup = _load()),
+                          child: const Text('Tekrar dene'),
+                        ),
+                      ],
+                    ),
+                  )
+                : const CircularProgressIndicator(
+                    semanticsLabel: 'Defter açılıyor',
+                  ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _LearningApp extends StatelessWidget {
@@ -119,19 +82,24 @@ class _LearningApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appearance = context.select(
-      (LearningViewModel model) => model.profile.appearance,
+      (LearningViewModel model) => model.appearance,
     );
-    return MaterialApp(
-      title: 'WordLab',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: switch (appearance) {
-        Appearance.system => ThemeMode.system,
-        Appearance.light => ThemeMode.light,
-        Appearance.dark => ThemeMode.dark,
-      },
-      home: const AppShell(),
-    );
+    return _app(switch (appearance) {
+      Appearance.system => ThemeMode.system,
+      Appearance.light => ThemeMode.light,
+      Appearance.dark => ThemeMode.dark,
+    }, const AppShell());
   }
 }
+
+MaterialApp _app(ThemeMode mode, Widget home) => MaterialApp(
+  title: 'WordLab',
+  debugShowCheckedModeBanner: false,
+  locale: const Locale('tr'),
+  supportedLocales: const [Locale('tr')],
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  theme: AppTheme.light,
+  darkTheme: AppTheme.dark,
+  themeMode: mode,
+  home: home,
+);

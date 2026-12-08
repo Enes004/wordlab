@@ -1,184 +1,138 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../algorithms/quiz.dart';
-import '../algorithms/writing.dart';
+import '../algorithms/spaced_repetition.dart';
 import '../models/vocabulary.dart';
 import '../viewmodels/learning_view_model.dart';
+import '../viewmodels/study_session.dart';
+import '../widgets/dialogs.dart';
 import '../widgets/pronounce_button.dart';
-import '../widgets/status_panel.dart';
-import 'flashcard_screen.dart';
-import 'quiz_screen.dart';
 
-enum StudyMode {
-  cards('Flashcards'),
-  english('Quiz · English → Turkish'),
-  turkish('Quiz · Turkish → English'),
-  typing('Typing practice'),
-  listening('Listening practice'),
-  mistakes('Mistake review'),
-  favorites('Favorites review'),
-  spaced('Spaced repetition');
-
-  const StudyMode(this.label);
-  final String label;
-}
+const _modeLabels = {
+  StudyMode.flashcards: 'Kelime kartları',
+  StudyMode.writing: 'Yazma alıştırması',
+  StudyMode.quiz: 'Çoktan seçmeli test',
+};
 
 class StudyScreen extends StatefulWidget {
-  const StudyScreen({super.key, this.collection});
-  final int? collection;
+  const StudyScreen({super.key});
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
 }
 
 class _StudyScreenState extends State<StudyScreen> {
-  late int? _collection = widget.collection;
-  Level? _level;
-  int _size = 10;
-  StudyMode _mode = StudyMode.cards;
+  int? _collectionId;
+  bool _reverse = false;
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<LearningViewModel>();
-    final collection = model.collections.any((item) => item.id == _collection)
-        ? _collection
+    final collectionId =
+        model.collections.any((entry) => entry.id == _collectionId)
+        ? _collectionId
         : null;
-    final now = DateTime.now();
-    final words = model.words.where((word) {
-      return (collection == null || word.collectionIds.contains(collection)) &&
-          (_level == null || word.level == _level) &&
-          switch (_mode) {
-            StudyMode.mistakes => word.misses > 0,
-            StudyMode.favorites => word.favorite,
-            StudyMode.spaced => word.isDue(now),
-            _ => true,
-          };
-    }).toList();
-    if (_mode == StudyMode.spaced) {
-      words.sort(
-        (a, b) => (a.dueAt?.millisecondsSinceEpoch ?? 0x7fffffffffff).compareTo(
-          b.dueAt?.millisecondsSinceEpoch ?? 0x7fffffffffff,
-        ),
-      );
-    }
-    final isQuiz = _mode == StudyMode.english || _mode == StudyMode.turkish;
+    final words = model.wordsIn(collectionId);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       children: [
-        Text(
-          'Build a session',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 16),
-        DropdownButtonFormField(
-          initialValue: _mode,
-          decoration: const InputDecoration(labelText: 'Practice mode'),
-          isExpanded: true,
-          items: [
-            for (final mode in StudyMode.values)
-              DropdownMenuItem(value: mode, child: Text(mode.label)),
-          ],
-          onChanged: (value) => setState(() => _mode = value!),
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          key: ValueKey(collection),
-          initialValue: collection,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Collection'),
-          items: [
-            const DropdownMenuItem(child: Text('All vocabulary')),
-            for (final item in model.collections)
-              DropdownMenuItem(value: item.id, child: Text(item.name)),
-          ],
-          onChanged: (value) => setState(() => _collection = value),
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<Level>(
-          initialValue: _level,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Difficulty'),
-          items: [
-            const DropdownMenuItem(child: Text('Any difficulty')),
-            for (final level in Level.values)
-              DropdownMenuItem(value: level, child: Text(level.label)),
-          ],
-          onChanged: (value) => setState(() => _level = value),
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          initialValue: _size,
-          decoration: const InputDecoration(labelText: 'Session size'),
-          items: [
-            for (final size in [5, 10, 20, 50])
-              DropdownMenuItem(value: size, child: Text('$size words')),
-          ],
-          onChanged: (value) => setState(() => _size = value!),
-        ),
-        const SizedBox(height: 16),
-        Text('${words.length} eligible words'),
-        if (isQuiz)
-          const Text('Multiple choice requires at least two valid choices.'),
-        if (_mode == StudyMode.listening)
-          const Text('Listening requires an installed offline English voice.'),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: words.isEmpty
-              ? null
-              : () {
-                  final candidates = words.toList();
-                  if (_mode != StudyMode.spaced) candidates.shuffle();
-                  final deck = candidates.take(_size).toList();
-                  final Widget screen = switch (_mode) {
-                    StudyMode.english || StudyMode.turkish => QuizScreen(
-                      questions: buildQuiz(
-                        words,
-                        limit: _size,
-                        minimumOptions: 2,
-                        reverse: _mode == StudyMode.turkish,
+        if (model.collections.isNotEmpty) ...[
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Çalışılacak kelimeler',
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: collectionId ?? 0,
+                isExpanded: true,
+                isDense: true,
+                items: [
+                  const DropdownMenuItem(
+                    value: 0,
+                    child: Text('Tüm kelimeler'),
+                  ),
+                  for (final collection in model.collections)
+                    DropdownMenuItem(
+                      value: collection.id,
+                      child: Text(
+                        collection.name,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    StudyMode.typing || StudyMode.listening => _WritingScreen(
-                      deck: deck,
-                      answers: words,
-                      listening: _mode == StudyMode.listening,
-                    ),
-                    _ => FlashcardScreen(deck: deck),
-                  };
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => screen),
-                  );
-                },
-          icon: const Icon(Icons.play_arrow),
-          label: const Text('Start practice'),
+                ],
+                onChanged: (value) =>
+                    setState(() => _collectionId = value == 0 ? null : value),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Ters yönde çalış'),
+          subtitle: Text(
+            _reverse ? 'İngilizce → Türkçe' : 'Türkçe → İngilizce',
+          ),
+          value: _reverse,
+          onChanged: (value) => setState(() => _reverse = value),
         ),
+        const SizedBox(height: 16),
+        if (words.isEmpty)
+          Text(
+            model.words.isEmpty
+                ? 'Başlamak için Ana Sayfa’dan bir kelime ekle.'
+                : 'Bu koleksiyona kelime ekleyerek çalışmaya başlayabilirsin.',
+          ),
+        for (final (mode, icon) in const [
+          (StudyMode.flashcards, Icons.style_outlined),
+          (StudyMode.writing, Icons.edit_outlined),
+          (StudyMode.quiz, Icons.checklist_outlined),
+        ])
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(icon),
+            title: Text(_modeLabels[mode]!),
+            trailing: const Icon(Icons.chevron_right),
+            enabled: words.isNotEmpty,
+            onTap: words.isEmpty ? null : () => _start(context, mode, words),
+          ),
       ],
+    );
+  }
+
+  void _start(BuildContext context, StudyMode mode, List<Word> words) {
+    final session = StudySession(mode, _reverse, words);
+    if (session.length == 0) {
+      session.dispose();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Test için farklı soru ve cevapları olan kelimeler ekle.',
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChangeNotifierProvider(
+          create: (_) => session,
+          child: const _SessionScreen(),
+        ),
+      ),
     );
   }
 }
 
-class _WritingScreen extends StatefulWidget {
-  const _WritingScreen({
-    required this.deck,
-    required this.answers,
-    required this.listening,
-  });
-  final List<Word> deck;
-  final List<Word> answers;
-  final bool listening;
+class _SessionScreen extends StatefulWidget {
+  const _SessionScreen();
 
   @override
-  State<_WritingScreen> createState() => _WritingScreenState();
+  State<_SessionScreen> createState() => _SessionScreenState();
 }
 
-class _WritingScreenState extends State<_WritingScreen> {
+class _SessionScreenState extends State<_SessionScreen> {
   final _input = TextEditingController();
-  int _index = 0;
-  int _correctCount = 0;
-  bool? _correct;
-  bool _saving = false;
 
   @override
   void dispose() {
@@ -186,107 +140,189 @@ class _WritingScreenState extends State<_WritingScreen> {
     super.dispose();
   }
 
-  Future<void> _check(Word word, List<String> answers) async {
-    if (_saving || _correct != null || _input.text.trim().isEmpty) return;
-    final correct = matchesAnswer(_input.text, answers);
-    setState(() => _saving = true);
-    final model = context.read<LearningViewModel>();
-    final saved = await runUiAction(
-      context,
-      () => model.practice(word.id, correct),
-    );
-    if (!mounted) return;
-    setState(() {
-      _saving = false;
-      if (saved) {
-        _correct = correct;
-        if (correct) _correctCount++;
-      }
-    });
+  Future<void> _act(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) showError(context, error);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final finished = _index == widget.deck.length;
-    final word = finished ? null : widget.deck[_index];
-    final answers = word == null
-        ? <String>[]
-        : widget.listening
-        ? [word.english]
-        : {
-            for (final candidate in widget.answers)
-              if (normalizeTurkish(candidate.turkish) ==
-                  normalizeTurkish(word.turkish))
-                candidate.english,
-          }.toList();
-    return PopScope(
-      canPop: !_saving,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            widget.listening ? 'Listening practice' : 'Typing practice',
-          ),
-        ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              if (word == null) ...[
-                Text('$_correctCount of ${widget.deck.length} correct'),
+    final session = context.watch<StudySession>();
+    final model = context.read<LearningViewModel>();
+    if (session.finished) {
+      return Scaffold(
+        appBar: AppBar(title: Text(_modeLabels[session.mode]!)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Çalışma tamamlandı',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
+                  child: const Text('Öğren’e dön'),
                 ),
-              ] else ...[
-                Text('Question ${_index + 1} of ${widget.deck.length}'),
-                const SizedBox(height: 16),
-                if (widget.listening)
-                  PronounceButton(key: ValueKey(word.id), english: word.english)
-                else
-                  Text(
-                    word.turkish,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _input,
-                  readOnly: _correct != null || _saving,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Type the English word',
-                  ),
-                  onSubmitted: (_) => _check(word, answers),
-                ),
-                const SizedBox(height: 12),
-                if (_correct != null)
-                  Semantics(
-                    liveRegion: true,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final word = session.word;
+    final quiz = session.question;
+    return PopScope(
+      canPop: !session.busy,
+      child: Scaffold(
+        appBar: AppBar(title: Text(_modeLabels[session.mode]!)),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              Text(
+                '${session.index + 1} / ${session.length}',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
                     child: Text(
-                      _correct!
-                          ? 'Correct!'
-                          : 'Accepted: ${answers.join(', ')}',
+                      session.prompt,
+                      style: Theme.of(context).textTheme.headlineMedium,
                     ),
                   ),
-                FilledButton(
-                  onPressed: _saving
-                      ? null
-                      : _correct == null
-                      ? () => _check(word, answers)
-                      : () {
-                          setState(() {
-                            _index++;
-                            _correct = null;
-                            _input.clear();
-                          });
-                        },
-                  child: Text(_correct == null ? 'Check answer' : 'Continue'),
+                  if (session.reverse)
+                    PronounceButton(
+                      key: ValueKey(word.id),
+                      english: word.english,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              if (quiz != null)
+                for (var i = 0; i < quiz.options.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton(
+                      onPressed: session.revealed || session.busy
+                          ? null
+                          : () => _act(() => session.selectOption(i, model)),
+                      child: Text(
+                        session.selectedOption == i
+                            ? '${quiz.options[i]} (seçimin)'
+                            : quiz.options[i],
+                      ),
+                    ),
+                  ),
+              if (!session.revealed)
+                switch (session.mode) {
+                  StudyMode.flashcards => FilledButton(
+                    onPressed: session.reveal,
+                    child: const Text('Cevabı göster'),
+                  ),
+                  StudyMode.writing => _writingInput(session, model),
+                  StudyMode.quiz => const SizedBox.shrink(),
+                },
+              if (session.revealed) ...[
+                if (session.correct case final bool correct)
+                  Text(
+                    correct ? 'Doğru' : 'Doğru cevap',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        session.acceptedAnswer ?? session.answer,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ),
+                    if (!session.reverse)
+                      PronounceButton(
+                        key: ValueKey((word.id, session.acceptedAnswer)),
+                        english: session.acceptedAnswer ?? word.english,
+                      ),
+                  ],
                 ),
+                if (word.example.isNotEmpty &&
+                    (session.acceptedAnswer == null ||
+                        session.acceptedAnswer == session.answer))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(word.example),
+                  ),
+                const SizedBox(height: 24),
+                if (session.mode == StudyMode.flashcards)
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      for (final rating in ReviewRating.values)
+                        FilledButton.tonal(
+                          onPressed: session.busy
+                              ? null
+                              : () => _act(() => session.rate(rating, model)),
+                          child: Text(rating.label),
+                        ),
+                    ],
+                  )
+                else
+                  FilledButton(
+                    onPressed: session.busy
+                        ? null
+                        : () {
+                            _input.clear();
+                            session.next();
+                          },
+                    child: Text(
+                      session.index + 1 == session.length ? 'Bitir' : 'Sonraki',
+                    ),
+                  ),
               ],
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _writingInput(StudySession session, LearningViewModel model) {
+    void check() {
+      if (session.busy || _input.text.trim().isEmpty) return;
+      FocusScope.of(context).unfocus();
+      _act(() => session.checkWriting(_input.text, model));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _input,
+          enabled: !session.busy,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => check(),
+          decoration: const InputDecoration(labelText: 'Cevabını yaz'),
+        ),
+        const SizedBox(height: 16),
+        ValueListenableBuilder(
+          valueListenable: _input,
+          builder: (context, input, _) => FilledButton(
+            onPressed: session.busy || input.text.trim().isEmpty ? null : check,
+            child: const Text('Kontrol et'),
+          ),
+        ),
+      ],
     );
   }
 }
