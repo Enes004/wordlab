@@ -7,66 +7,256 @@ class LearningRepository {
   LearningRepository(this._db);
   final Database _db;
 
-  Future<List<Word>> words() => _db.transaction((db) async {
-    final memberships = <int, Set<int>>{};
-    for (final row in await db.query('word_collections')) {
-      memberships
-          .putIfAbsent(row['word_id'] as int, () => {})
-          .add(row['collection_id'] as int);
+  static const _wordRows = '''
+    SELECT w.*, p.due_at, p.interval_days,
+      (SELECT group_concat(collection_id) FROM word_collections WHERE word_id = w.id)
+        AS memberships
+    FROM words w LEFT JOIN word_progress p ON w.id = p.word_id
+  ''';
+
+  static const _active = 'w.excluded = 0 AND w.mastered = 0';
+  static const _personal = "w.source = 'personal'";
+  static const _builtIn = "w.source <> 'personal'";
+  static const _inCollection = '''
+    EXISTS (SELECT 1 FROM word_collections
+            WHERE word_id = w.id AND collection_id = ?)
+  ''';
+
+  ({String sql, List<Object?> args}) _scope(
+    WordSelection selection,
+    DateTime now,
+  ) => switch (selection.scope) {
+    WordScope.personal => (sql: _personal, args: []),
+    WordScope.ungrouped => (
+      sql: '$_personal AND w.id NOT IN (SELECT word_id FROM word_collections)',
+      args: [],
+    ),
+    WordScope.collection => (
+      sql: _inCollection,
+      args: [selection.collectionId],
+    ),
+    WordScope.level => (
+      sql: '$_builtIn AND w.level = ?',
+      args: [selection.level],
+    ),
+    WordScope.due => (sql: 'p.due_at <= ?', args: [now.millisecondsSinceEpoch]),
+    WordScope.difficult => (
+      sql:
+          '''
+            ${selection.level == null ? _personal : '$_builtIn AND w.level = ?'}
+            AND (SELECT rating FROM review_history WHERE word_id = w.id
+                 ORDER BY reviewed_at DESC, id DESC LIMIT 1) IN ('again','hard')
+          ''',
+      args: [if (selection.level != null) selection.level],
+    ),
+    WordScope.mastered => (sql: 'w.mastered = 1', args: []),
+    WordScope.excluded => (sql: 'w.excluded = 1', args: []),
+  };
+
+  Word _word(Map<String, Object?> row) => Word(
+    id: row['id'] as int,
+    english: row['english'] as String,
+    turkish: row['turkish'] as String,
+    example: row['example'] as String,
+    source: row['source'] as String,
+    level: row['level'] as String?,
+    partOfSpeech: row['part_of_speech'] as String,
+    sense: row['sense'] as String,
+    mastered: row['mastered'] == 1,
+    excluded: row['excluded'] == 1,
+    collectionIds: {
+      for (final id
+          in (row['memberships'] as String?)?.split(',') ?? <String>[])
+        int.parse(id),
+    },
+    intervalDays: row['interval_days'] as int? ?? 0,
+    dueAt: switch (row['due_at']) {
+      final int time => DateTime.fromMillisecondsSinceEpoch(time, isUtc: true),
+      _ => null,
+    },
+  );
+
+  Future<List<Word>> words({
+    WordSelection selection = const WordSelection(WordScope.personal),
+    String query = '',
+    int? limit,
+    int offset = 0,
+    DateTime? now,
+  }) async {
+    final scope = _scope(selection, now ?? DateTime.now());
+    final search = query.trim().isNotEmpty;
+    final showExcluded =
+        selection.scope == WordScope.excluded ||
+        selection.scope == WordScope.mastered;
+    return (await _db.rawQuery(
+      '''
+      $_wordRows WHERE (${scope.sql})
+      ${showExcluded ? '' : 'AND w.excluded = 0'}
+      ${search ? 'AND (instr(w.english_key, ?) > 0 OR instr(w.turkish_key, ?) > 0)' : ''}
+      ORDER BY w.english_key, w.id
+      ${limit == null ? '' : 'LIMIT ? OFFSET ?'}
+    ''',
+      [
+        ...scope.args,
+        if (search) ...[normalizeText(query), normalizeTurkish(query)],
+        if (limit != null) ...[limit, offset],
+      ],
+    )).map(_word).toList();
+  }
+
+  Future<List<Word>> studyWords(
+    WordSelection selection,
+    int newLimit,
+    DateTime now,
+  ) => _db.transaction((db) async {
+    final scope = _scope(selection, now);
+    final library = selection.scope == WordScope.collection
+        ? 'AND ${selection.builtInMembers ? _builtIn : _personal}'
+        : '';
+    // The difficult source is an explicit practice choice (erken çalışma seçilebilir).
+    final includeScheduled = selection.scope == WordScope.difficult;
+    final reviewed = await db.rawQuery(
+      '''
+          $_wordRows WHERE (${scope.sql}) AND $_active $library
+          AND ${includeScheduled ? 'p.due_at IS NOT NULL' : 'p.due_at <= ?'}
+          ORDER BY p.due_at, w.id
+        ''',
+      [...scope.args, if (!includeScheduled) now.millisecondsSinceEpoch],
+    );
+    if (selection.scope == WordScope.due || includeScheduled) {
+      return reviewed.map(_word).toList();
     }
-    return [
-      for (final row in await db.rawQuery('''
-        SELECT w.*, p.due_at, p.interval_days
-        FROM words w LEFT JOIN word_progress p ON w.id = p.word_id
-        ORDER BY english COLLATE NOCASE, id
-      '''))
-        Word(
-          id: row['id'] as int,
-          turkish: row['turkish'] as String,
-          english: row['english'] as String,
-          example: row['example'] as String,
-          collectionIds: Set.unmodifiable(
-            memberships[row['id']] ?? const <int>{},
-          ),
-          intervalDays: row['interval_days'] as int? ?? 0,
-          dueAt: switch (row['due_at']) {
-            final int time => DateTime.fromMillisecondsSinceEpoch(
-              time,
-              isUtc: true,
-            ),
-            _ => null,
-          },
-        ),
-    ];
+    final unseen = await db.rawQuery(
+      '''
+          $_wordRows WHERE (${scope.sql}) AND $_active $library AND p.word_id IS NULL
+          ORDER BY w.english_key, w.id LIMIT ?
+        ''',
+      [...scope.args, newLimit],
+    );
+    return [...reviewed, ...unseen].map(_word).toList();
   });
 
+  Future<Map<String, LibraryStats>> statistics(DateTime now) async {
+    final rows = await _db.rawQuery(
+      '''
+      SELECT CASE WHEN $_personal THEN 'personal' ELSE w.level END AS library,
+        SUM($_active) AS active,
+        SUM(w.mastered = 1 AND w.excluded = 0) AS learned,
+        SUM(CASE WHEN $_active AND p.due_at <= ? THEN 1 ELSE 0 END) AS due
+      FROM words w LEFT JOIN word_progress p ON w.id = p.word_id
+      GROUP BY library
+    ''',
+      [now.millisecondsSinceEpoch],
+    );
+    return {
+      for (final row in rows)
+        row['library'] as String: LibraryStats(
+          active: row['active'] as int,
+          learned: row['learned'] as int,
+          due: row['due'] as int,
+        ),
+    };
+  }
+
   Future<void> saveWord(Word word) => _db.transaction((db) async {
+    final english = word.english.trim();
+    final turkish = word.turkish.trim();
+    final englishKey = normalizeText(english);
+    final turkishKey = normalizeTurkish(turkish);
+    if (englishKey.isEmpty || turkishKey.isEmpty) {
+      throw const FormatException('Türkçe ve İngilizce alanları zorunludur.');
+    }
+    final duplicate = await db.query(
+      'words',
+      columns: ['id'],
+      where: "source = 'personal' AND english_key = ? AND turkish_key = ? AND id <> ?",
+      whereArgs: [englishKey, turkishKey, word.id],
+      limit: 1,
+    );
+    if (duplicate.isNotEmpty) {
+      throw const FormatException(
+        'Bu kelime ve anlam zaten kişisel kütüphanende.',
+      );
+    }
     final values = {
-      'turkish': word.turkish.trim(),
-      'english': word.english.trim(),
+      'turkish': turkish,
+      'english': english,
       'example': word.example.trim(),
+      'level': word.level,
+      'english_key': englishKey,
+      'turkish_key': turkishKey,
     };
     var id = word.id;
     if (id == 0) {
       id = await db.insert('words', values);
     } else {
-      await db.update('words', values, where: 'id = ?', whereArgs: [id]);
-      await db.delete(
-        'word_collections',
-        where: 'word_id = ?',
+      final changed = await db.update(
+        'words',
+        values,
+        where: "id = ? AND source = 'personal'",
         whereArgs: [id],
       );
+      if (changed == 0) {
+        throw const FormatException('Kişisel kelime bulunamadı.');
+      }
     }
-    for (final collection in word.collectionIds) {
+    await _replaceMemberships(db, id, word.collectionIds);
+  });
+
+  Future<void> _replaceMemberships(
+    Transaction db,
+    int id,
+    Set<int> collections,
+  ) async {
+    await db.delete('word_collections', where: 'word_id = ?', whereArgs: [id]);
+    for (final collection in collections) {
       await db.insert('word_collections', {
         'word_id': id,
         'collection_id': collection,
       });
     }
-  });
+  }
+
+  Future<void> setMemberships(int id, Set<int> collections) =>
+      _db.transaction((db) => _replaceMemberships(db, id, collections));
+
+  Future<void> removeMembership(int wordId, int collectionId) async {
+    await _db.delete(
+      'word_collections',
+      where: 'word_id = ? AND collection_id = ?',
+      whereArgs: [wordId, collectionId],
+    );
+  }
+
+  Future<void> setMastered(int id, bool mastered) async {
+    await _db.update(
+      'words',
+      {'mastered': mastered ? 1 : 0},
+      where: 'id = ? AND excluded = 0',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> setExcluded(Set<int> ids, bool excluded) =>
+      _db.transaction((db) async {
+        final batch = db.batch();
+        for (final id in ids) {
+          batch.update(
+            'words',
+            {'excluded': excluded ? 1 : 0, if (excluded) 'mastered': 0},
+            where: "id = ? AND source <> 'personal'",
+            whereArgs: [id],
+          );
+        }
+        await batch.commit(noResult: true);
+      });
 
   Future<void> deleteWord(int id) async {
-    await _db.delete('words', where: 'id = ?', whereArgs: [id]);
+    await _db.delete(
+      'words',
+      where: "id = ? AND source = 'personal'",
+      whereArgs: [id],
+    );
   }
 
   Future<List<WordCollection>> collections() async => [
@@ -120,8 +310,14 @@ class LearningRepository {
     final start = DateTime(day.year, day.month, day.day);
     final end = DateTime(day.year, day.month, day.day + 1);
     final rows = await _db.rawQuery(
-      'SELECT COALESCE(SUM(total), 0) FROM activity WHERE occurred_at >= ? AND occurred_at < ?',
-      [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch],
+      '''SELECT (SELECT COALESCE(SUM(total), 0) FROM activity WHERE occurred_at >= ? AND occurred_at < ?) +
+        (SELECT COUNT(*) FROM review_history WHERE next_review_at IS NOT NULL AND reviewed_at >= ? AND reviewed_at < ?)''',
+      [
+        start.millisecondsSinceEpoch,
+        end.millisecondsSinceEpoch,
+        start.millisecondsSinceEpoch,
+        end.millisecondsSinceEpoch,
+      ],
     );
     return Sqflite.firstIntValue(rows)!;
   }
@@ -132,32 +328,29 @@ class LearningRepository {
     StudyMode mode,
     DateTime now,
   ) => _db.transaction((db) async {
-    final rows = await db.query(
-      'word_progress',
-      where: 'word_id = ?',
-      whereArgs: [wordId],
+    final available = await db.rawQuery(
+      'SELECT id FROM words w WHERE id = ? AND $_active',
+      [wordId],
     );
-    final schedule = scheduleReview(
-      rating: rating,
-      previousDays: rows.isEmpty ? 0 : rows.single['interval_days'] as int,
-      now: now,
-    );
+    if (available.isEmpty) {
+      throw const FormatException('Bu kelime artık çalışma listesinde değil.');
+    }
+    final next = scheduleReview(rating, now).millisecondsSinceEpoch;
     await db.insert('word_progress', {
       'word_id': wordId,
-      'interval_days': schedule.intervalDays,
-      'due_at': schedule.dueAt.millisecondsSinceEpoch,
+      'interval_days': rating.days,
+      'due_at': next,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await db.insert('activity', {
+    await db.insert('review_history', {
       'word_id': wordId,
-      'occurred_at': now.millisecondsSinceEpoch,
-      'kind': switch (mode) {
+      'reviewed_at': now.millisecondsSinceEpoch,
+      'next_review_at': next,
+      'mode': switch (mode) {
         StudyMode.flashcards => 'review',
         StudyMode.writing => 'writing',
         StudyMode.quiz => 'quiz',
       },
       'rating': rating.name,
-      'total': 1,
-      'correct': rating == ReviewRating.again ? 0 : 1,
     });
   });
 }

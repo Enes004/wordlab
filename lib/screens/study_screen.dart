@@ -14,113 +14,243 @@ const _modeLabels = {
   StudyMode.quiz: 'Çoktan seçmeli test',
 };
 
+Future<void> openStudy(BuildContext context, WordSelection selection) =>
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Öğren')),
+          body: StudyScreen(initial: selection),
+        ),
+      ),
+    );
+
 class StudyScreen extends StatefulWidget {
-  const StudyScreen({super.key});
+  const StudyScreen({super.key, this.initial});
+  final WordSelection? initial;
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
 }
 
 class _StudyScreenState extends State<StudyScreen> {
-  int? _collectionId;
+  late WordScope _scope = widget.initial?.scope ?? WordScope.personal;
+  late int? _collectionId = widget.initial?.collectionId;
+  late String _level = widget.initial?.level ?? 'A1';
+  String _difficultLevel = '';
+  bool _builtInMembers = false;
   bool _reverse = false;
+  bool _busy = false;
+  int _newLimit = 10;
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<LearningViewModel>();
-    final collectionId =
-        model.collections.any((entry) => entry.id == _collectionId)
+    final groupId = model.collections.any((item) => item.id == _collectionId)
         ? _collectionId
         : null;
-    final words = model.wordsIn(collectionId);
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        if (model.collections.isNotEmpty) ...[
-          InputDecorator(
-            decoration: const InputDecoration(
-              labelText: 'Çalışılacak kelimeler',
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: collectionId ?? 0,
-                isExpanded: true,
-                isDense: true,
-                items: [
-                  const DropdownMenuItem(
-                    value: 0,
-                    child: Text('Tüm kelimeler'),
-                  ),
-                  for (final collection in model.collections)
-                    DropdownMenuItem(
-                      value: collection.id,
-                      child: Text(
-                        collection.name,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) =>
-                    setState(() => _collectionId = value == 0 ? null : value),
+    final source = WordSelection(
+      _scope,
+      collectionId: groupId,
+      level: _scope == WordScope.difficult
+          ? (_difficultLevel.isEmpty ? null : _difficultLevel)
+          : _level,
+      builtInMembers: _builtInMembers,
+    );
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          DropdownButtonFormField<WordScope>(
+            isExpanded: true,
+            initialValue: _scope,
+            decoration: const InputDecoration(labelText: 'Çalışma kaynağı'),
+            items: const [
+              DropdownMenuItem(
+                value: WordScope.due,
+                child: Text('Zamanı gelen tekrarlar'),
+              ),
+              DropdownMenuItem(
+                value: WordScope.personal,
+                child: Text('Tüm kişisel kelimelerim'),
+              ),
+              DropdownMenuItem(
+                value: WordScope.collection,
+                child: Text('Belirli bir kişisel grup'),
+              ),
+              DropdownMenuItem(
+                value: WordScope.level,
+                child: Text('Belirli bir CEFR seviyesi'),
+              ),
+              DropdownMenuItem(
+                value: WordScope.difficult,
+                child: Text('Zorlandığım kelimeler'),
+              ),
+            ],
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _scope = value!),
+          ),
+          if (_scope == WordScope.due)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Kişisel kütüphane ve hazır kelime setleri birlikte çalışılır.',
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Ters yönde çalış'),
-          subtitle: Text(
-            _reverse ? 'İngilizce → Türkçe' : 'Türkçe → İngilizce',
-          ),
-          value: _reverse,
-          onChanged: (value) => setState(() => _reverse = value),
-        ),
-        const SizedBox(height: 16),
-        if (words.isEmpty)
-          Text(
-            model.words.isEmpty
-                ? 'Başlamak için Ana Sayfa’dan bir kelime ekle.'
-                : 'Bu koleksiyona kelime ekleyerek çalışmaya başlayabilirsin.',
-          ),
-        for (final (mode, icon) in const [
-          (StudyMode.flashcards, Icons.style_outlined),
-          (StudyMode.writing, Icons.edit_outlined),
-          (StudyMode.quiz, Icons.checklist_outlined),
-        ])
-          ListTile(
+          if (_scope == WordScope.collection) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              key: ValueKey(groupId),
+              initialValue: groupId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Kelime grubu'),
+              hint: Text(
+                model.collections.isEmpty ? 'Henüz grup yok' : 'Grup seç',
+              ),
+              items: [
+                for (final group in model.collections)
+                  DropdownMenuItem(value: group.id, child: Text(group.name)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _collectionId = value),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<bool>(
+              isExpanded: true,
+              initialValue: _builtInMembers,
+              decoration: const InputDecoration(
+                labelText: 'Grupta çalışılacak kelimeler',
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: false,
+                  child: Text('Kişisel kelimeler'),
+                ),
+                DropdownMenuItem(
+                  value: true,
+                  child: Text('Hazır setlerden eklenenler'),
+                ),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _builtInMembers = value!),
+            ),
+          ],
+          if (_scope == WordScope.level || _scope == WordScope.difficult) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey(_scope),
+              initialValue: _scope == WordScope.level
+                  ? _level
+                  : _difficultLevel,
+              decoration: InputDecoration(
+                labelText: _scope == WordScope.level ? 'Seviye' : 'Kütüphane',
+              ),
+              items: [
+                if (_scope == WordScope.difficult)
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Kişisel kütüphane'),
+                  ),
+                for (final level in cefrLevels)
+                  DropdownMenuItem(value: level, child: Text(level)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() {
+                      if (_scope == WordScope.level) {
+                        _level = value!;
+                      } else {
+                        _difficultLevel = value!;
+                      }
+                    }),
+            ),
+          ],
+          if (_scope != WordScope.due && _scope != WordScope.difficult) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _newLimit,
+              decoration: const InputDecoration(
+                labelText: 'Yeni kelime sayısı',
+              ),
+              items: [
+                for (final limit in [10, 20, 50])
+                  DropdownMenuItem(value: limit, child: Text('$limit')),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _newLimit = value!),
+            ),
+          ],
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(icon),
-            title: Text(_modeLabels[mode]!),
-            trailing: const Icon(Icons.chevron_right),
-            enabled: words.isNotEmpty,
-            onTap: words.isEmpty ? null : () => _start(context, mode, words),
+            title: const Text('Ters yönde çalış'),
+            subtitle: Text(
+              _reverse ? 'İngilizce → Türkçe' : 'Türkçe → İngilizce',
+            ),
+            value: _reverse,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _reverse = value),
           ),
-      ],
+          const SizedBox(height: 12),
+          for (final (mode, icon) in const [
+            (StudyMode.flashcards, Icons.style_outlined),
+            (StudyMode.writing, Icons.edit_outlined),
+            (StudyMode.quiz, Icons.checklist_outlined),
+          ])
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(icon),
+              title: Text(_modeLabels[mode]!),
+              trailing: const Icon(Icons.chevron_right),
+              onTap:
+                  _busy || (_scope == WordScope.collection && groupId == null)
+                  ? null
+                  : () => _start(model, mode, source),
+            ),
+        ],
+      ),
     );
   }
 
-  void _start(BuildContext context, StudyMode mode, List<Word> words) {
-    final session = StudySession(mode, _reverse, words);
-    if (session.length == 0) {
-      session.dispose();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Test için farklı soru ve cevapları olan kelimeler ekle.',
+  Future<void> _start(
+    LearningViewModel model,
+    StudyMode mode,
+    WordSelection selection,
+  ) async {
+    setState(() => _busy = true);
+    try {
+      final words = await model.studyWords(selection, _newLimit);
+      if (!mounted) return;
+      final session = StudySession(mode, _reverse, words);
+      if (session.length == 0) {
+        session.dispose();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              words.isEmpty ? 'Bu seçimde çalışılacak kelime yok.' : 'Test için farklı soru ve cevapları olan en az iki kelime gerekiyor.',
+            ),
+          ),
+        );
+        return;
+      }
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => session,
+            child: const _SessionScreen(),
           ),
         ),
       );
-      return;
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ChangeNotifierProvider(
-          create: (_) => session,
-          child: const _SessionScreen(),
-        ),
-      ),
-    );
   }
 }
 
@@ -168,7 +298,7 @@ class _SessionScreenState extends State<_SessionScreen> {
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Öğren’e dön'),
+                  child: const Text('Geri dön'),
                 ),
               ],
             ),
@@ -181,7 +311,15 @@ class _SessionScreenState extends State<_SessionScreen> {
     return PopScope(
       canPop: !session.busy,
       child: Scaffold(
-        appBar: AppBar(title: Text(_modeLabels[session.mode]!)),
+        appBar: AppBar(
+          title: Text(_modeLabels[session.mode]!),
+          actions: [
+            TextButton(
+              onPressed: session.busy ? null : () => Navigator.pop(context),
+              child: const Text('Bitir'),
+            ),
+          ],
+        ),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(24),
@@ -206,6 +344,13 @@ class _SessionScreenState extends State<_SessionScreen> {
                     ),
                 ],
               ),
+              if (session.reverse && !word.personal)
+                Text(
+                  [
+                    partOfSpeechLabel(word.partOfSpeech),
+                    word.sense,
+                  ].where((text) => text.isNotEmpty).join(' · '),
+                ),
               const SizedBox(height: 24),
               if (quiz != null)
                 for (var i = 0; i < quiz.options.length; i++)
@@ -214,7 +359,7 @@ class _SessionScreenState extends State<_SessionScreen> {
                     child: OutlinedButton(
                       onPressed: session.revealed || session.busy
                           ? null
-                          : () => _act(() => session.selectOption(i, model)),
+                          : () => session.selectOption(i),
                       child: Text(
                         session.selectedOption == i
                             ? '${quiz.options[i]} (seçimin)'
@@ -228,7 +373,7 @@ class _SessionScreenState extends State<_SessionScreen> {
                     onPressed: session.reveal,
                     child: const Text('Cevabı göster'),
                   ),
-                  StudyMode.writing => _writingInput(session, model),
+                  StudyMode.writing => _writingInput(session),
                   StudyMode.quiz => const SizedBox.shrink(),
                 },
               if (session.revealed) ...[
@@ -260,31 +405,17 @@ class _SessionScreenState extends State<_SessionScreen> {
                     child: Text(word.example),
                   ),
                 const SizedBox(height: 24),
-                if (session.mode == StudyMode.flashcards)
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      for (final rating in ReviewRating.values)
-                        FilledButton.tonal(
-                          onPressed: session.busy
-                              ? null
-                              : () => _act(() => session.rate(rating, model)),
-                          child: Text(rating.label),
-                        ),
-                    ],
-                  )
-                else
-                  FilledButton(
-                    onPressed: session.busy
-                        ? null
-                        : () {
-                            _input.clear();
-                            session.next();
-                          },
-                    child: Text(
-                      session.index + 1 == session.length ? 'Bitir' : 'Sonraki',
+                for (final rating in ReviewRating.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: FilledButton.tonal(
+                      onPressed: session.busy
+                          ? null
+                          : () => _act(() async {
+                              await session.rate(rating, model);
+                              if (mounted) _input.clear();
+                            }),
+                      child: Text('${rating.label} — ${rating.description}'),
                     ),
                   ),
               ],
@@ -295,11 +426,11 @@ class _SessionScreenState extends State<_SessionScreen> {
     );
   }
 
-  Widget _writingInput(StudySession session, LearningViewModel model) {
+  Widget _writingInput(StudySession session) {
     void check() {
       if (session.busy || _input.text.trim().isEmpty) return;
       FocusScope.of(context).unfocus();
-      _act(() => session.checkWriting(_input.text, model));
+      session.checkWriting(_input.text);
     }
 
     return Column(

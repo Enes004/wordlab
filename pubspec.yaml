@@ -1,7 +1,7 @@
 name: lexistep
 description: Kişisel İngilizce kelime defteri.
 publish_to: 'none'
-version: 3.0.0+3
+version: 4.0.0+4
 
 environment:
   sdk: ^3.13.5
@@ -25,3 +25,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/vocabulary/cefrj.json
+    - assets/vocabulary/octanove.json
+    - assets/vocabulary/NOTICE.txt
+    - assets/vocabulary/WORDNET-LICENSE.txt

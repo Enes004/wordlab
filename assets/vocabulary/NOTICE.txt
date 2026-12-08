@@ -1,0 +1,42 @@
+WordLab — Kelime verileri ve lisansları
+
+cefrj.json
+The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University
+of Foreign Studies. © Tono Laboratory at TUFS. Open Language Profiles,
+https://github.com/openlanguageprofiles/olp-en-cefrj (erişim 08.12.2026).
+Resmî sayfa: https://cefr-j.org/download.html
+Kaynak, atıfla araştırma ve ticari kullanıma açıktır. Veriler garantisizdir.
+Bu uyarlama tabloyu yeniden biçimlendirir, yinelenen girdileri birleştirir,
+gösterim için bir yazım seçer ve Türkçe karşılık ekler.
+
+octanove.json
+Octanove Vocabulary Profile C1/C2 (version 1.0), Octanove Labs.
+https://github.com/openlanguageprofiles/olp-en-cefrj
+https://creativecommons.org/licenses/by-sa/4.0/
+Uyarlama: tablo yeniden biçimlendirildi, yinelenen girdiler birleştirildi,
+gösterim için bir yazım seçildi ve Türkçe karşılık eklendi.
+Octanove kaynağından türetilen bu dosya CC BY-SA 4.0 altında paylaşılır.
+
+Türkçe karşılıklar
+translationSource alanı "wiktionary" olan karşılıklar İngilizce Vikisözlük
+katılımcılarına aittir. Kaikki.org / Wiktextract verisinden başlık, sözcük
+türü ve varsa anlam notuna göre seçilmiş ve boşlukları düzenlenmiştir.
+https://kaikki.org/dictionary/English/
+https://en.wiktionary.org/
+Kaynak girdinin katkı geçmişine en.wiktionary.org/wiki/<İngilizce başlık>
+sayfasındaki geçmiş bağlantısından ulaşılabilir.
+Bu karşılıkların uyarlaması CC BY-SA 4.0 ile dağıtılır.
+https://creativecommons.org/licenses/by-sa/4.0/
+"original" uygulama için yazılan Türkçe karşılıktır.
+Boş karşılıkların kaynak satırları dosyada saklanır.
+
+KeNet ve Princeton WordNet
+"kenet" işaretli Türkçe karşılıklar Starlang Software Turkish WordNet KeNet
+verisindeki eş anlam kümesi sözcükleridir. Küme eşlemesinde Princeton WordNet
+3.1 başlık dizini kullanıldı. Tanım ve örnek cümle aktarılmadı.
+KeNet verisi ve uyarlanan karşılıkları CC BY-SA 4.0 altında paylaşılır.
+https://github.com/StarlangSoftware/TurkishWordNet-Js
+https://aclanthology.org/2021.gwc-1.19/
+https://creativecommons.org/licenses/by-sa/4.0/
+https://wordnet.princeton.edu/license-and-commercial-use
+Princeton WordNet lisans metni WORDNET-LICENSE.txt dosyasındadır.

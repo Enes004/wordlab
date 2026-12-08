@@ -63,7 +63,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       selectedIndex: _selected,
       onDestinationSelected: (index) {
         setState(() => _selected = index);
-        if (index == 2) _refresh();
+        if (index != 1) _refresh();
       },
       destinations: const [
         NavigationDestination(
@@ -128,10 +128,10 @@ class _ProgressScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         for (final (label, value) in [
-          ('Toplam kelime', model.words.length),
+          ('Toplam etkin kelime', model.active),
           ('Öğrenilen kelime', model.learned),
           ('Tekrar bekleyen kelime', model.due),
-          ('Bugün çalışılan soru', model.dailyActivity),
+          ('Bugünkü çalışma etkinliği', model.dailyActivity),
         ])
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -139,6 +139,31 @@ class _ProgressScreen extends StatelessWidget {
             trailing: Text(
               '$value',
               style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
+        const Divider(),
+        ListTile(
+          title: const Text('Öğrendiğim kelimeler'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () =>
+              openLibrary(context, const WordSelection(WordScope.mastered)),
+        ),
+        ListTile(
+          title: const Text('Listeden kaldırılan kelimeler'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () =>
+              openLibrary(context, const WordSelection(WordScope.excluded)),
+        ),
+        const Divider(),
+        for (final (label, library) in [
+          ('Kişisel kütüphane', 'personal'),
+          for (final level in cefrLevels) (level, level),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: ProgressSummary(
+              label: label,
+              stats: model.statsFor(library),
             ),
           ),
       ],

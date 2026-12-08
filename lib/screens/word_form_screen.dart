@@ -33,7 +33,14 @@ class _WordFormScreenState extends State<WordFormScreen> {
     ...?widget.word?.collectionIds,
     if (widget.collectionId case final int id) id,
   };
+  String? _level;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _level = widget.word?.level;
+  }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
@@ -44,6 +51,7 @@ class _WordFormScreenState extends State<WordFormScreen> {
           turkish: _turkish,
           english: _english,
           example: _example,
+          level: _level,
           collectionIds: _selected,
         ),
       ),
@@ -76,44 +84,7 @@ class _WordFormScreenState extends State<WordFormScreen> {
   }
 
   Future<void> _pickCollections(List<WordCollection> collections) async {
-    final selected = {..._selected};
-    final result = await showDialog<Set<int>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: const Text('Koleksiyon seç'),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final collection in collections)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(collection.name),
-                  value: selected.contains(collection.id),
-                  onChanged: (checked) => update(() {
-                    if (checked == true) {
-                      selected.add(collection.id);
-                    } else {
-                      selected.remove(collection.id);
-                    }
-                  }),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Vazgeç'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, selected),
-              child: const Text('Tamam'),
-            ),
-          ],
-        ),
-      ),
-    );
+    final result = await pickCollections(context, collections, _selected);
     if (mounted && result != null) setState(() => _selected = result);
   }
 
@@ -148,7 +119,7 @@ class _WordFormScreenState extends State<WordFormScreen> {
                   initialValue: _turkish,
                   enabled: !_busy,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Türkçe anlamı'),
+                  decoration: const InputDecoration(labelText: 'Türkçe'),
                   validator: (value) =>
                       value!.trim().isEmpty ? 'Türkçe anlamı girin.' : null,
                   onChanged: (value) => _turkish = value,
@@ -158,13 +129,25 @@ class _WordFormScreenState extends State<WordFormScreen> {
                   initialValue: _english,
                   enabled: !_busy,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'İngilizce kelime',
-                  ),
+                  decoration: const InputDecoration(labelText: 'İngilizce'),
                   validator: (value) => value!.trim().isEmpty
                       ? 'İngilizce kelimeyi girin.'
                       : null,
                   onChanged: (value) => _english = value,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: _level ?? '',
+                  decoration: const InputDecoration(labelText: 'Seviye'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Belirsiz')),
+                    for (final level in cefrLevels)
+                      DropdownMenuItem(value: level, child: Text(level)),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (value) =>
+                            setState(() => _level = value == '' ? null : value),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton(
@@ -175,10 +158,10 @@ class _WordFormScreenState extends State<WordFormScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
                       selectedNames.isNotEmpty
-                          ? 'Koleksiyon: ${selectedNames.join(', ')}'
+                          ? 'Kelime grubu · ${selectedNames.join(', ')}'
                           : collections.isEmpty
-                          ? 'Koleksiyon (henüz yok)'
-                          : 'Koleksiyon seç (isteğe bağlı)',
+                          ? 'Kelime grubu · Grup yok'
+                          : 'Kelime grubu',
                     ),
                   ),
                 ),
@@ -190,7 +173,7 @@ class _WordFormScreenState extends State<WordFormScreen> {
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
-                    labelText: 'Örnek cümle (isteğe bağlı)',
+                    labelText: 'Örnek cümle',
                     alignLabelWithHint: true,
                   ),
                   onChanged: (value) => _example = value,
@@ -207,4 +190,51 @@ class _WordFormScreenState extends State<WordFormScreen> {
       ),
     );
   }
+}
+
+Future<Set<int>?> pickCollections(
+  BuildContext context,
+  List<WordCollection> collections,
+  Set<int> current,
+) {
+  final selected = {...current};
+  return showDialog<Set<int>>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, update) => AlertDialog(
+        title: const Text('Kelime grubu'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (collections.isEmpty)
+              const Text('Önce Ana Sayfa’dan bir grup oluştur.'),
+            for (final collection in collections)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(collection.name),
+                value: selected.contains(collection.id),
+                onChanged: (checked) => update(() {
+                  if (checked == true) {
+                    selected.add(collection.id);
+                  } else {
+                    selected.remove(collection.id);
+                  }
+                }),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, selected),
+            child: const Text('Tamam'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

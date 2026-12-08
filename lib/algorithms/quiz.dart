@@ -35,12 +35,12 @@ List<QuizQuestion> buildQuiz(
         .putIfAbsent(normalizePrompt(promptFor(word)), () => {})
         .add(normalizeAnswer(answerFor(word)));
   }
-  final usedPrompts = <String>{};
+  final usedPrompts = <(String, String)>{};
   final questions = <QuizQuestion>[];
   for (final word in words) {
     if (questions.length >= limit) break;
     final prompt = normalizePrompt(promptFor(word));
-    if (!usedPrompts.add(prompt)) continue;
+    if (!usedPrompts.add((prompt, reverse ? word.sense : ''))) continue;
     final usedMeanings = {...meaningsByPrompt[prompt]!};
     final distractors = <String>[];
     // Exclude repeated translations and alternate meanings (benzersiz seçenekler).

@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
+import '../models/vocabulary.dart';
 import 'historical_seeds.dart';
 
 class AppDatabase {
@@ -15,10 +16,16 @@ class AppDatabase {
     return driver.openDatabase(
       location ?? path.join(await driver.getDatabasesPath(), 'lexistep.db'),
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (db, _) => _create(db),
-        onUpgrade: (db, oldVersion, _) => _upgrade(db, oldVersion),
+        onCreate: (db, _) async {
+          await _create(db);
+          await _upgradeToV4(db);
+        },
+        onUpgrade: (db, oldVersion, _) async {
+          if (oldVersion < 3) await _upgrade(db, oldVersion);
+          await _upgradeToV4(db);
+        },
       ),
     );
   }
@@ -102,6 +109,63 @@ class AppDatabase {
     }
     await db.execute('DROP TABLE categories');
   }
+
+  // Preserve V3 IDs and activity (V3 kimlikleri ve çalışma geçmişi korunur).
+  static Future<void> _upgradeToV4(Database db) async {
+    for (final sql in _v4Schema) {
+      await db.execute(sql);
+    }
+    final batch = db.batch();
+    for (final row in await db.query('words')) {
+      batch.update(
+        'words',
+        {
+          'english_key': normalizeText(row['english'] as String),
+          'turkish_key': normalizeTurkish(row['turkish'] as String),
+        },
+        where: 'id = ?',
+        whereArgs: [row['id']],
+      );
+    }
+    await batch.commit(noResult: true);
+    await db.execute('''
+      UPDATE words SET mastered = 1 WHERE id IN (
+        SELECT word_id FROM word_progress WHERE interval_days >= 21
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO review_history (word_id, reviewed_at, rating, mode)
+      SELECT word_id, occurred_at, rating, kind FROM activity WHERE rating IS NOT NULL
+    ''');
+  }
+
+  static const _v4Schema = [
+    "ALTER TABLE words ADD source TEXT NOT NULL DEFAULT 'personal'",
+    "ALTER TABLE words ADD level TEXT CHECK(level IN ('A1','A2','B1','B2','C1','C2'))",
+    "ALTER TABLE words ADD part_of_speech TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE words ADD sense TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE words ADD source_key TEXT',
+    "ALTER TABLE words ADD english_key TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE words ADD turkish_key TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE words ADD mastered INTEGER NOT NULL DEFAULT 0 CHECK(mastered IN (0,1))',
+    'ALTER TABLE words ADD excluded INTEGER NOT NULL DEFAULT 0 CHECK(excluded IN (0,1))',
+    'CREATE UNIQUE INDEX words_source_key ON words(source_key)',
+    'CREATE INDEX words_by_library ON words(source, level, english_key, id)',
+    'CREATE INDEX words_by_meaning ON words(english_key, turkish_key)',
+    'CREATE INDEX progress_by_due ON word_progress(due_at)',
+    'CREATE INDEX words_by_state ON words(excluded, mastered)',
+    '''CREATE TABLE review_history (
+      id INTEGER PRIMARY KEY,
+      word_id INTEGER REFERENCES words(id) ON DELETE SET NULL,
+      reviewed_at INTEGER,
+      next_review_at INTEGER,
+      rating TEXT NOT NULL CHECK(rating IN ('again','easy','medium','hard')),
+      mode TEXT NOT NULL CHECK(mode IN ('review','writing','quiz'))
+    )''',
+    'CREATE INDEX reviews_by_word ON review_history(word_id, reviewed_at DESC, id DESC)',
+    'CREATE INDEX reviews_by_time ON review_history(reviewed_at)',
+    'CREATE TABLE dataset_versions (version TEXT PRIMARY KEY)',
+  ];
 
   static bool _isUntouchedSeed(Map<String, Object?> row) {
     final expected = historicalSeeds[row['seed_key']];

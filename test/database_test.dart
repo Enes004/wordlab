@@ -11,14 +11,14 @@ void main() {
   sqfliteFfiInit();
   final factory = databaseFactoryFfi;
 
-  test('yeni V3 veritabanı boş açılır', () async {
+  test('yeni V4 veritabanı boş açılır', () async {
     final db = await AppDatabase.open(
       factory: factory,
       location: inMemoryDatabasePath,
     );
     addTearDown(db.close);
     final repository = LearningRepository(db);
-    expect(await db.getVersion(), 3);
+    expect(await db.getVersion(), 4);
     expect(await repository.words(), isEmpty);
     expect(await repository.collections(), isEmpty);
     expect(await repository.dailyActivity(DateTime.now()), 0);
@@ -165,6 +165,8 @@ void main() {
           'activity',
           'preferences',
           'sqlite_sequence',
+          'review_history',
+          'dataset_versions',
         ]),
       );
       await db.close();
@@ -215,7 +217,7 @@ void main() {
       final edited = (await repository.words()).single;
       expect(edited.english, 'house');
       expect(edited.example, 'This is my house.');
-      expect(edited.intervalDays, 3);
+      expect(edited.intervalDays, 7);
       expect(edited.collectionIds, ids);
       await repository.deleteCollection(ids.first);
       expect((await repository.words()).single.collectionIds, {ids.last});

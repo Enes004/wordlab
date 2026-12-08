@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'database/app_database.dart';
+import 'database/built_in_vocabulary.dart';
 import 'models/vocabulary.dart';
 import 'repositories/learning_repository.dart';
 import 'screens/app_shell.dart';
@@ -28,6 +29,7 @@ class _WordLabAppState extends State<WordLabApp> {
     final database = await AppDatabase.open();
     final model = LearningViewModel(LearningRepository(database));
     try {
+      await BuiltInVocabulary.initialize(database);
       await model.load();
       return model;
     } catch (_) {
