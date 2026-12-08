@@ -1,21 +1,25 @@
-# Öğrenme akışları
+# Çalışma ve aralıklı tekrar
 
-**Öğren** sekmesi tüm defteri ya da tek koleksiyonu çalıştırır. Türkçe → İngilizce varsayılandır. Ters yön seçimi İngilizce → Türkçe çalıştırır.
+**Öğren** sekmesi zamanı gelen tekrarları, tüm kişisel kelimeleri, seçilen grubu, seçilen CEFR setini veya zorlanılan kelimeleri açar. Zamanı gelen tekrarlar seçimi kütüphaneleri birlikte kullanır. Grupta ayrıca kişisel üyeler veya hazır setlerden eklenen üyeler seçilir. Zorlanılanlar, geçmişindeki son puan Hatırlamıyorum veya Zor olan kelimelerdir. Kütüphane ya da düzey seçimi bu kapsama da uygulanır. Zorlandığım kelimeler seçildiğinde bu kelimeler planlanan tarihten önce de çalışılabilir.
 
-- **Kelime kartları.** Önce cevabı hatırla ve sonra göster. Tekrar, Zor veya Kolay ile cevabını değerlendir.
-- **Yazma alıştırması.** Cevabı yaz ve kontrol et. Karşılaştırma büyük-küçük harfi, tekrarlanan boşlukları ve uç noktalama işaretlerini tolere eder. Aynı soruya karşılık gelen kayıtlı cevapları kabul eder.
-- **Çoktan seçmeli test.** Koleksiyondaki farklı cevaplardan iki ila dört seçenek üretir. Aynı sorunun başka geçerli cevapları çeldirici olarak kullanılmaz. Ayrı bir seçenek üretilemiyorsa kısa bir açıklama gösterilir. Bir oturumda en fazla on soru çıkar.
+Normal oturumda önce zamanı gelenler, ardından seçilen 10, 20 ya da 50 yeni kelime gelir. Geleceğe planlanmış kelimeler, öğrenilenler ve listeden kaldırılanlar normal kuyruğa girmez. Hazır kelimenin gruba üye olması, kaynak kimliğini ve öğrenme geçmişini korur.
 
-Boş defterde çalışma düğmeleri devre dışıdır. Kart ve yazma bir kelimeyle de çalışır. Hoparlör düğmesi İngilizce okunuşu cihazdaki çevrimdışı sesten oynatır. Türkçeden İngilizceye çalışırken hoparlör cevaptan sonra görünür.
+Varsayılan yön Türkçe → İngilizce. Ters yön İngilizce → Türkçe. Tek kelimeyle kart ve yazma çalışılır. Çoktan seçmeli test iki ile dört farklı seçenek üretir. Aynı sorunun başka bilinen cevapları seçenek havuzunda çeldirici olarak kullanılmaz. Yeterli farklı cevap yoksa uygulama bildirim verir. İngilizce okunuş için cihazda çevrimdışı İngilizce ses gerekir.
 
-## Aralıklı tekrar
+## Dört puan
 
-Çalışma sırası hiç çalışılmamış ve tekrar zamanı gelmiş kelimelere öncelik verir. Karttaki puan veya yazma ve testteki sonuç sonraki tekrar zamanını günceller. Doğru sonuç Kolay, yanlış sonuç Tekrar olarak işlenir.
+| Sıra | Puan | Sonraki tekrar |
+| --- | --- | --- |
+| 1 | Hatırlamıyorum | Şimdi. Kelime oturumun sonuna taşınır |
+| 2 | Kolay | 7 gün sonra |
+| 3 | Orta | 3 gün sonra |
+| 4 | Zor | 1 gün sonra |
 
-| Puan | Sonraki tekrar |
-| --- | --- |
-| Tekrar | Gün aralığı sıfırlanır ve 10 dakika sonrası planlanır |
-| Zor | Önceki aralık bir gün veya yaklaşık yüzde 20 artar. Büyük olan değer alınır |
-| Kolay | Önceki aralık ikiye katlanır. Alt sınır 3 gündür |
+Kartta cevap açılır. Yazma ve çoktan seçmeli testte önce cevap değerlendirilir, ardından kullanıcı aynı dört puandan birini seçer. Hatırlamıyorum, o kelimeyi bekleyen listenin sonuna tek kopya olarak taşır. Başka kelime varsa sırada önce o gösterilir. **Bitir** ile oturum kapandığında unutulan kelimenin tekrar tarihi gelmiş olarak kalır.
 
-Gün aralığı en fazla 365 gündür. Aralığı en az 21 gün olan kelimeler öğrenilen kelime sayısına girer. Gelişim’de bugünkü etkinlik, cihazın yerel gününde kaydedilen kart, yazma ve test cevaplarının toplamıdır.
+```dart
+DateTime scheduleReview(ReviewRating rating, DateTime now) =>
+    now.add(Duration(days: rating.days));
+```
+
+`now` dışarıdan verildiği için test saati sabitlenebilir. Her V4 puanında SQL işlemi mevcut planı günceller ve puanı, zamanını, sonraki tarihi ve çalışma modunu geçmişe yazar. [Algoritma](../lib/algorithms/spaced_repetition.dart) · [Oturum kuyruğu](../lib/viewmodels/study_session.dart)

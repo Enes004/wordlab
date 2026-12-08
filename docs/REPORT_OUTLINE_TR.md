@@ -1,10 +1,10 @@
-# Proje raporu taslağı
+# Üniversite proje raporu taslağı
 
-1. **Amaç ve kapsam.** Kişisel İngilizce kelime defteri ihtiyacı. Fiziksel telefon denemesinin ardından V3’te azaltılan ekran ve veri alanları.
-2. **Teknolojiler.** Flutter, Dart, SQLite, MVVM, Provider, ChangeNotifier, Repository ve çevrimdışı TTS.
-3. **Kullanıcı akışları.** Türkçe anlamla başlayan kelime formu, kişisel koleksiyon, arama, üç çalışma modu ve basit gelişim ekranı. Açık ve koyu temadan ekran görüntüleri.
-4. **Mimari.** [Mimari diyagram](ARCHITECTURE.md). Formdan kayda ve ViewModel’den ekrana geri bildirim akışı.
-5. **Veritabanı.** [ER diyagramı ve geçiş](DATABASE.md). Çoktan çoğa üyelik, yabancı anahtar davranışı ve güvenli şema yükseltmesi.
-6. **Öğrenme algoritmaları.** [Öğrenme akışları](LEARNING_GUIDE_TR.md). Tekrar aralığı hesabı, iki çalışma yönü, yazılı cevap karşılaştırma ve seçenek üretimi.
-7. **Doğrulama.** Flutter analiz ve test sonuçları. APK sürüm kodu, paket kimliği ve imza karşılaştırması. Fiziksel cihazda yürütülen ve yürütülemeyen kontrolleri belirt.
-8. **Sonuç.** Kullanıcıya kalan temel görevler ve cihazda çevrimdışı İngilizce ses gereksinimi.
+1. **Problem ve amaç.** Kişisel İngilizce kelimeleri organize etme, CEFR düzeylerine göre çalışma ve çevrimdışı tekrar ihtiyacı.
+2. **Gereksinimler.** Üç ana sekme, iki kütüphane, çoklu grup, ayrı öğrenildi ve hariç tutma durumları, dört puan.
+3. **Mimari ve Flutter.** MVVM, Provider, ChangeNotifier, Widget Tree ve gezinme. [Mimari](ARCHITECTURE.md) · [Widget rehberi](WIDGET_GUIDE.md)
+4. **Veri modeli.** SQLite anahtarları, CRUD, çoktan çoğa ilişki, indeksler, işlem sınırları ve sürüm geçişi. [ER diyagramı ve geçiş](DATABASE.md)
+5. **Kelime setleri.** Kaynak seçimi, lisanslar, düzey ve anlam kimliği, Türkçe karşılık kapsamı. [Veri kaynakları](VOCABULARY.md)
+6. **Çalışma tasarımı.** Seçilen kapsama göre sorgu, zamanı gelenlerin önceliği, kart, yazma, test ve sabit zamanlama. [Çalışma akışı](LEARNING_GUIDE_TR.md)
+7. **Değerlendirme.** Flutter testleri ve analiz, V3 örnek veritabanı geçişi, APK kimliği ve imza karşılaştırması. Cihaz ve imza doğrulamasında yalnızca tamamlanan kontrolleri raporla.
+8. **Sonuç ve sınırlamalar.** Türkçe kapsam ve anlam doğruluğu, cihazın TTS sesi ve Android güncelleme sertifikası.

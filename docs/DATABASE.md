@@ -1,22 +1,32 @@
-# WordLab V3 veritabanı
+# WordLab V4 veritabanı
 
-Veri Android’in uygulamaya özel dizinindeki `lexistep.db` dosyasında saklanır. Şema sürümü 3’tür. Yeni veritabanında varsayılan tema tercihi dışında başlangıç verisi yoktur.
+`AppDatabase.open`, sandbox içindeki `lexistep.db` dosyasını SQLite şema sürümü 4 ve yabancı anahtar denetimi açık olarak başlatır. [Şema ve geçiş kodu](../lib/database/app_database.dart)
 
 ```mermaid
 erDiagram
     WORDS ||--o{ WORD_COLLECTIONS : "üyelik"
     COLLECTIONS ||--o{ WORD_COLLECTIONS : "üye kelime"
-    WORDS ||--o| WORD_PROGRESS : "tekrar planı"
-    WORDS o|--o{ ACTIVITY : "çalışma kaydı"
+    WORDS ||--o| WORD_PROGRESS : "plan"
+    WORDS o|--o{ REVIEW_HISTORY : "puan"
+    WORDS o|--o{ ACTIVITY : "eski etkinlik"
     WORDS {
         int id PK
-        string turkish
         string english
+        string turkish
         string example
+        string source
+        string source_key UK
+        string level
+        string part_of_speech
+        string sense
+        string english_key
+        string turkish_key
+        bool mastered
+        bool excluded
     }
     COLLECTIONS {
         int id PK
-        string name
+        string name UK
     }
     WORD_COLLECTIONS {
         int word_id PK,FK
@@ -27,29 +37,47 @@ erDiagram
         int interval_days
         int due_at
     }
+    REVIEW_HISTORY {
+        int id PK
+        int word_id FK
+        int reviewed_at
+        int next_review_at
+        string rating
+        string mode
+    }
     ACTIVITY {
         int id PK
         int word_id FK
         int occurred_at
-        string kind
-        string rating
         int total
         int correct
+        string kind
+        string rating
     }
     PREFERENCES {
         int id PK
         string appearance
     }
+    DATASET_VERSIONS {
+        string version PK
+    }
 ```
 
-`word_collections` bir kelimeyi birden çok koleksiyona bağlar. Koleksiyon silinince üyelikler kalkar ve kelimeler kalır. Kelime silinince üyelikler ve tekrar planı silinir. Günlük çalışma kaydının kelime bağlantısı boşaltılır, etkinliğin kendisi korunur.
+## Anahtarlar ve CRUD
 
-## Eski verinin geçişi
+Birincil anahtar, bir satırın benzersiz kimliğidir. Yabancı anahtar, başka tablodaki satıra bağlanır. `word_collections` tablosundaki `PRIMARY KEY(word_id, collection_id)` aynı üyeliği iki kez kaydetmeyi engeller. Bu çoktan çoğa ilişki bir kelimenin birkaç grupta, bir grubun da birçok kelimede kullanılması demektir.
 
-1. SQLite eski tabloları yeniden adlandırır ve yeni şemayı kurar. sqflite tüm yükseltmeyi tek işlemde çalıştırır.
-2. Başlangıç kelimesini kaldırmak için tarihsel `seed_key` ve özgün satır özeti birlikte doğrulanır. Özet kategori kimliği, eski düzey, İngilizce kelime, Türkçe anlam ve örnek cümleyi kapsar. V3, özgün kelime listesinin yerine yalnızca bu SHA-256 özetlerini taşır.
-3. Anahtarı bulunmayan veya tanınmayan satırlar, içeriği değişen satırlar, V2 ek alanlarında değer bulunan kelimeler, favoriler ve koleksiyon üyeleri korunur. Aynı metni kendisi kaydetmiş kullanıcının satırı kendi kimliğiyle taşınır.
-4. Korunan kelimenin kimliği, örneği, üyelikleri ve tekrar planı taşınır. V2 tekrar kayıtları, yazma denemeleri ve test sonuçları `activity` tablosuna aktarılır. Eski test ve yazma kayıtları kelime bağlantısını içermediği için bu kayıtların `word_id` değeri boştur. Başlangıç kelimesine ait tekrar geçmişi, bağlantısı boş bir etkinlik olarak kalır. V2’de korunan kelimelere ait tarihsiz hata sayaçları da saklanır ve bugünkü çalışma sayısına eklenmez.
-5. Tema tercihi taşınır ve eski şema kaldırılır. V3’te desteklenmeyen alanların değerleri yeni şemaya aktarılmaz.
+Kişisel kelime ekleme, okumak için arama, düzenleme ve onaylı silme CRUD akışını oluşturur. Düzenleme kelimeyle üyeliklerini tek işlemde yazar. Grup silinince üye kelimeler kalır ve grup bağlantıları `ON DELETE CASCADE` ile kalkar. Kişisel kelime silinince ilişkiler ve tekrar planı silinir. Geçmişin kelime bağlantısı `ON DELETE SET NULL` ile boşalır, etkinlik sayıları korunur. SQL parametreleri arama girdisini veri olarak geçirir. `english_key` ve `turkish_key` boşluk ve harf normalizasyonu yapılmış arama alanlarıdır. [Repository kaynak dosyası](../lib/repositories/learning_repository.dart)
 
-Geçişin tamamlanması hata alırsa SQLite işlemi geri alır. V3 bir kaydın geçmişte düzenlenip tamamen özgün hâline getirildiğini, V2’de düzenleme zamanı tutulmadığı için ayırt edemez.
+## V3 → V4
+
+1. V3 tabloları yerinde genişletilir. Kimlikler, örnekler, üyelikler, tekrar tarihleri ve tema saklanır.
+2. V3 kelimeleri kişisel kaynakla başlar, seviye alanları boş kalır ve normalize edilmiş arama anahtarları hesaplanır. V3’ün 21 gün ve üzeri aralığı olan kayıtları V4’ün öğrenildi durumuna taşınır.
+3. Puan içeren eski etkinlikler `review_history` tablosuna yansıtılır. V3 her puan için ayrı sonraki tarih saklamadığı için bu alan eski kayıtlarda boştur. Günlük toplam eski etkinlikler ile V4 puan kayıtlarını birer kez sayar.
+4. İlk V4 açılışında yerel kitaplık kurulumu ayrı bir işlem olarak çalışır. Bir kaynağın sabit anahtarı aynı kelimenin aynı SQLite kimliğini kullanmasını sağlar. Kurulum işareti kelimelerle aynı işlemde yazılır.
+
+V1 ve V2 veritabanları mevcut V3 geçişini kullanır. Bu yol V1/V2 başlangıç kayıtları için tarihsel özet denetimini, kişisel kayıtlar için kimlik ve ilişki korumasını sürdürür. Geçiş hatasında SQLite işlemi geri alır.
+
+## Öğrendi ve hariç tuttu durumları
+
+`mastered` geri alınabilir öğrenildi işaretidir. `excluded` hazır kelimeler için yumuşak silmedir. Her ikisi de kelimeyi normal kuyruk dışına alır. Hazır kelimeyi hariç tutmak öğrenildi işaretini kaldırır. Geri getirme, saklanan tekrar tarihini kullanır. İlerleme yüzdesi öğrenilen / (etkin + öğrenilen) hesabıyla bulunur. Hariç tutulanlar hesap dışındadır.

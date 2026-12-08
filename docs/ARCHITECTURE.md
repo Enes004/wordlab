@@ -1,29 +1,90 @@
-# WordLab V3 mimarisi
+# WordLab V4 mimarisi
 
-Flutter arayüzü Dart ile yazılmıştır. MVVM düzeninde ekranlar kullanıcı etkileşimini, ViewModel sınıfları ekran durumunu ve repository SQLite erişimini yönetir.
+WordLab, çevrimdışı kişisel kelime defteri ve altı hazır CEFR seti sunar. Üç ana sekme aynı SQLite veritabanını ve aynı çalışma motorunu kullanır.
 
 ```mermaid
 flowchart TD
-    U["Ana Sayfa · Öğren · Gelişim"] -->|Kullanıcı işlemleri| V["LearningViewModel"]
-    S["Çalışma ekranı"] --> SS["StudySession"]
-    SS -->|Tekrar sonucu| V
-    V -->|Kayıt ve sorgu| R["LearningRepository"]
-    R -->|SQLite işlemleri| D[("lexistep.db")]
-    A["AppDatabase"] -->|Şema ve sürüm geçişi| D
-    V -->|ChangeNotifier ve Provider| U
-    SS -->|ChangeNotifier ve Provider| S
+    U["Ana Sayfa · Öğren · Gelişim"] -->|Kullanıcı işlemi| VM["LearningViewModel"]
+    S["Çalışma ekranı"] --> Q["StudySession"]
+    Q -->|Puan| VM
+    VM --> R["LearningRepository"]
+    R --> D[("lexistep.db")]
     R --> F["scheduleReview"]
+    A["AppDatabase"] -->|Şema ve geçiş| D
+    V["Yerel CEFR dosyaları"] --> B["BuiltInVocabulary"]
+    B -->|İlk başlatma| D
+    VM -->|Provider ve ChangeNotifier| U
     S --> T["PronunciationService"]
 ```
 
-| Katman | Kod | Sorumluluk |
+| Katman | Kaynak | Sorumluluk |
 | --- | --- | --- |
-| Görünüm | `lib/screens/`, `lib/widgets/` | Formlar, gezinti, çalışma ve geri bildirim |
-| Görünüm modeli | `LearningViewModel` | Defter, koleksiyonlar, tema ve gelişim verisini yükler |
-| Oturum modeli | `StudySession` | Çalışma sırası, soru, cevap ve oturum ilerleyişi |
-| Veri erişimi | `LearningRepository` | Sorgular ve ilişkili yazmaları kapsayan SQLite işlemleri |
-| Veritabanı | `AppDatabase` | Veritabanını açar, yabancı anahtarları etkinleştirir ve şemayı yükseltir |
-| Algoritmalar | `lib/algorithms/` | Tekrar zamanı, test seçenekleri ve yazılı cevap karşılaştırma |
-| Ses | `PronunciationService` | Yüklü çevrimdışı İngilizce sesi seçer ve oynatır |
+| Görünüm | `lib/screens/`, `lib/widgets/` | Form, arama, gezinme, oturum ve sonuç sunumu |
+| Görünüm modeli | `lib/viewmodels/learning_view_model.dart` | İstatistikleri ve grupları yükleme, veri işlemlerini çağırma |
+| Oturum modeli | `lib/viewmodels/study_session.dart` | Aktif kart, cevap durumu, seçimler ve kuyruk |
+| Dart modelleri | `lib/models/vocabulary.dart` | `Word`, `WordCollection`, `WordSelection`, `LibraryStats` |
+| Veri erişimi | `lib/repositories/learning_repository.dart` | Parametreli SQL, sorgu kapsamı ve işlemler |
+| Depolama | `lib/database/` | Şema yükseltme ve yerel veri kurulumu |
+| Algoritmalar | `lib/algorithms/` | Tekrar tarihi, yazılı cevap denetimi, test seçenekleri |
+| Ses | `lib/services/pronunciation_service.dart` | Cihazın mevcut çevrimdışı İngilizce sesi |
 
-Örneğin kelime formu doğrulanınca ViewModel repository’ye kelimeyi iletir. Repository kelimeyi ve koleksiyon üyeliklerini tek işlemde kaydeder. ViewModel güncel veriyi okuyup `notifyListeners()` çağırır. Provider üzerinden dinleyen Ana Sayfa ve defter ekranı güncellenir. Çalışma ekranı aynı veri yolunu kullanır ve oturum durumunu ayrı bir ViewModel’de tutar.
+## Kayıt ve çalışma akışı
+
+```mermaid
+sequenceDiagram
+    actor U as Kullanıcı
+    participant W as Flutter ekranı
+    participant V as LearningViewModel
+    participant R as LearningRepository
+    participant D as SQLite
+    U->>W: Kelimeyi ve grup seçimlerini kaydet
+    W->>W: İki zorunlu alanı doğrula
+    W->>V: saveWord
+    V->>R: saveWord
+    R->>D: Kelimeyi ve üyelikleri tek işlemde yaz
+    D-->>R: İşlemi tamamla
+    V->>R: Grupları, istatistikleri ve etkinliği sorgula
+    V-->>W: notifyListeners
+    U->>W: Kaynak, yön ve çalışma modu seç
+    W->>V: studyWords
+    V->>R: Kapsama göre zamanı gelen ve yeni kelimeleri sorgula
+    R-->>W: StudySession başlangıç listesi
+    U->>W: Cevabı değerlendir ve puan ver
+    W->>V: StudySession.rate üzerinden review
+    V->>R: recordReview
+    R->>D: Tekrar planını ve puan geçmişini birlikte yaz
+    V-->>W: notifyListeners
+    W->>W: Bir sonraki kelimeyi göster
+```
+
+`Word.id` kişisel kelime editlemesi, grup üyeliği ve tekrar kaydında aynı kalır. `WordSelection` sorgunun hangi kütüphaneyi, düzeyi veya grubu kullandığını taşır. Ekran katmanı SQL çalıştırmaz. Örneğin formdan gelen kayıt aşağıdaki yöntemle repository’ye iletilir. [ViewModel kaynak dosyası](../lib/viewmodels/learning_view_model.dart)
+
+```dart
+Future<void> saveWord(Word word) => _change(_repository.saveWord(word));
+
+Future<void> _change(Future<void> operation) async {
+  await operation;
+  await refresh();
+}
+```
+
+## Gezinme
+
+```mermaid
+flowchart TD
+    N["NavigationBar"] --> H["Ana Sayfa"]
+    N --> L["Öğren"]
+    N --> G["Gelişim"]
+    H --> P["Kişisel kelimeler ve gruplanmamış kelimeler"]
+    H --> K["Kelime grubu"]
+    H --> F["Kelime ekleme formu"]
+    H --> C["A1–C2 listesi"]
+    H -->|Bugünkü tekrarlar| O["Çalışma tercihleri"]
+    P --> E["Kişisel kelime düzenleme"]
+    L --> O
+    C --> O
+    K --> O
+    O --> M["Kart · Yazma · Çoktan seçmeli"]
+    G --> R["Öğrendiğim kelimeler"]
+    G --> X["Listeden kaldırılan kelimeler"]
+```
