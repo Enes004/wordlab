@@ -30,7 +30,7 @@ class StudySession extends ChangeNotifier {
     try {
       final target = word;
       await model.review(target, rating);
-      // Move forgotten words behind the remaining items (bekleyenlerin sonuna).
+      // Hatırlanmayan kelimeyi aynı oturumda bekleyen kartların en sonuna ekler.
       if (rating == ReviewRating.again) {
         _queue.add(_queue.removeAt(index));
       } else {

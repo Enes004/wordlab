@@ -24,7 +24,7 @@ class BuiltInVocabulary {
       ) as List;
     }
 
-    // Insert vocabulary and its version together (yarım kurulum kaydedilmez).
+    // Kelime seti ve sürüm kaydı tek transaction içinde yazılır; yarım kurulum önlenir.
     await db.transaction((transaction) async {
       if (await installed(transaction)) return;
       final batch = transaction.batch();
@@ -49,7 +49,7 @@ class BuiltInVocabulary {
             'english_key': normalizeText(english),
             'turkish_key': normalizeTurkish(turkish),
           };
-          // Keep the word ID on updates, including on older Android SQLite versions.
+          // Güncellemelerde kelime kimliği (id) korunur; eski Android SQLite sürümleriyle de uyumludur.
           batch.update(
             'words',
             values,

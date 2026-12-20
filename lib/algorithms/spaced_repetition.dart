@@ -10,6 +10,6 @@ enum ReviewRating {
   final int days;
 }
 
-// The caller supplies the clock (testte sabit zaman verilebilir).
+// Zaman bilgisi dışarıdan verilir; böylece birim testlerinde sabit tarih kullanılabilir.
 DateTime scheduleReview(ReviewRating rating, DateTime now) =>
     now.add(Duration(days: rating.days));
