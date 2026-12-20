@@ -1,13 +1,13 @@
 # Sözlü sınav soruları ve yanıtları
 
-1. **WordLab V4 hangi problemi çözüyor?** Kişisel İngilizce kelimeleri gruplamayı, CEFR setleriyle çalışmayı ve tekrar zamanını çevrimdışı takip etmeyi sağlıyor.
-2. **Uygulamanın ana bölümleri hangileri?** Ana Sayfa kelime ve grup yönetimini açar. Öğren çalışma tercihlerini toplar. Gelişim SQLite’tan hesaplanan sayıları gösterir.
+1. **WordLab V5 hangi problemi çözüyor?** Kişisel İngilizce kelimeleri gruplamayı, CEFR setleriyle çalışmayı ve tekrar zamanını çevrimdışı takip etmeyi sağlıyor.
+2. **Uygulamanın ana bölümleri hangileri?** Kütüphane kelime ve grup yönetimini açar. Öğren çalışma tercihlerini toplar. Gelişim SQLite’tan hesaplanan sayıları gösterir.
 3. **MVVM’de görünüm nedir?** Flutter ekranıdır. Form girdisini toplar ve kayıt işlemini ViewModel’e iletir.
 4. **ViewModel’in görevi nedir?** Ekranın kullanacağı veriyi hazırlar, repository’yi çağırır ve değişiklikleri dinleyenlere duyurur.
 5. **Repository neden ayrı bir sınıftır?** SQLite sorguları ve işlemleri burada toplanır. Ekran ve ViewModel veri erişiminin ayrıntılarına bağımlı kalmaz.
 6. **Dart modeline örnek verir misin?** `Word` İngilizce başlık, Türkçe karşılık, kaynak, düzey ve çalışma durumunu taşır. `WordCollection` grup kimliğini ve adını taşır.
 7. **Widget Tree nedir?** Arayüz bileşenlerinin ebeveyn ve alt bileşen ilişkilerini gösterir. `MaterialApp` altında ana iskelet, sekmeler ve içerikleri yer alır.
-8. **StatelessWidget ne zaman kullanıldı?** Ana Sayfa gibi dışarıdan aldığı güncel veriyi gösteren ve kendi değişken arayüz alanına ihtiyaç duymayan bileşenlerde.
+8. **StatelessWidget ne zaman kullanıldı?** Kütüphane gibi dışarıdan aldığı güncel veriyi gösteren ve kendi değişken arayüz alanına ihtiyaç duymayan bileşenlerde.
 9. **StatefulWidget ne zaman kullanıldı?** Arama metni, bekleyen istek veya seçili kelimeler gibi geçici durum bulunan liste ve form ekranlarında.
 10. **Provider nasıl kullanılıyor?** Ekran ağacının üstüne bir ViewModel verir. Alt ekranlar bu örneğe `watch`, `read` veya `select` ile ulaşır.
 11. **ChangeNotifier ne yapar?** `notifyListeners()` çağrısıyla kendisini dinleyen widget’lara yeni veri olduğunu bildirir.
@@ -33,7 +33,7 @@
 31. **Oturum erken biterse unutulan kelimeyi nasıl buluruz?** Puan verildiği anda sonraki tarih o an olarak yazılmıştır. Sonraki zamanı gelen tekrarlar oturumu kelimeyi bulur.
 32. **Neden testte sabit bir saat kullanılabiliyor?** ViewModel saat fonksiyonu alabilir, algoritma açık bir `DateTime now` parametresi alır.
 33. **Bir gruptaki kelime başka grupta tekrar öğrenilir mi?** Her iki üyelik aynı kelime kimliğine bağlıdır. İki grup tek tekrar planı ve tek geçmişi paylaşır.
-34. **Çoktan seçmeli testte yinelenen cevaplar nasıl ele alınır?** Cevap metinleri normalize edilir. Eşdeğer seçenekler ve aynı sorunun kayıtlı alternatif cevapları çeldiricilerden çıkarılır.
+34. **Ters yön neyi değiştirir?** Kartın önünde Türkçe, arkasında İngilizce gösterilir.
 35. **Kişisel kelimeye A1 verilirse nerede görünür?** Kişisel kütüphanede kalır. Seviye bilgisi kaynak kimliğini değiştirmez.
 36. **Altı hazır setin kaynakları neler?** CEFR-J 1.5 A1–B2, Octanove 1.0 C1–C2 düzeylerini sağlar. Kaynak ve lisans ayrıntıları uygulamadaki lisans ekranında bulunur.
 37. **Çevrilmemiş bir kayıt ne olur?** Kaynak verisiyle birlikte yerel varlık dosyasında kalır. Etkin kelimeler ve çalışma kuyruğu içine alınmaz.

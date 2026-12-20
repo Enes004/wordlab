@@ -1,10 +1,10 @@
-# WordLab V4 mimarisi
+# WordLab V5 mimarisi
 
 WordLab, çevrimdışı kişisel kelime defteri ve altı hazır CEFR seti sunar. Üç ana sekme aynı SQLite veritabanını ve aynı çalışma motorunu kullanır.
 
 ```mermaid
 flowchart TD
-    U["Ana Sayfa · Öğren · Gelişim"] -->|Kullanıcı işlemi| VM["LearningViewModel"]
+    U["Kütüphane · Öğren · Gelişim"] -->|Kullanıcı işlemi| VM["LearningViewModel"]
     S["Çalışma ekranı"] --> Q["StudySession"]
     Q -->|Puan| VM
     VM --> R["LearningRepository"]
@@ -25,7 +25,7 @@ flowchart TD
 | Dart modelleri | `lib/models/vocabulary.dart` | `Word`, `WordCollection`, `WordSelection`, `LibraryStats` |
 | Veri erişimi | `lib/repositories/learning_repository.dart` | Parametreli SQL, sorgu kapsamı ve işlemler |
 | Depolama | `lib/database/` | Şema yükseltme ve yerel veri kurulumu |
-| Algoritmalar | `lib/algorithms/` | Tekrar tarihi, yazılı cevap denetimi, test seçenekleri |
+| Algoritmalar | `lib/algorithms/` | Tekrar tarihi |
 | Ses | `lib/services/pronunciation_service.dart` | Cihazın mevcut çevrimdışı İngilizce sesi |
 
 ## Kayıt ve çalışma akışı
@@ -45,7 +45,7 @@ sequenceDiagram
     D-->>R: İşlemi tamamla
     V->>R: Grupları, istatistikleri ve etkinliği sorgula
     V-->>W: notifyListeners
-    U->>W: Kaynak, yön ve çalışma modu seç
+    U->>W: Kaynak ve yön seç
     W->>V: studyWords
     V->>R: Kapsama göre zamanı gelen ve yeni kelimeleri sorgula
     R-->>W: StudySession başlangıç listesi
@@ -72,7 +72,7 @@ Future<void> _change(Future<void> operation) async {
 
 ```mermaid
 flowchart TD
-    N["NavigationBar"] --> H["Ana Sayfa"]
+    N["NavigationBar"] --> H["Kütüphane"]
     N --> L["Öğren"]
     N --> G["Gelişim"]
     H --> P["Kişisel kelimeler ve gruplanmamış kelimeler"]
@@ -84,7 +84,7 @@ flowchart TD
     L --> O
     C --> O
     K --> O
-    O --> M["Kart · Yazma · Çoktan seçmeli"]
+    O --> M["Kelime kartı"]
     G --> R["Öğrendiğim kelimeler"]
     G --> X["Listeden kaldırılan kelimeler"]
 ```

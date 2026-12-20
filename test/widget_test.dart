@@ -57,9 +57,9 @@ void main() {
     expect(find.text('Henüz grup yok.'), findsOneWidget);
     expect(await personal(tester, model), isEmpty);
     await tap(tester, find.widgetWithText(NavigationDestination, 'Öğren'));
-    await tap(tester, find.text('Kelime kartları'));
+    await tap(tester, find.text('Kartlarla çalış'));
     expect(find.text('Bu seçimde çalışılacak kelime yok.'), findsOneWidget);
-    await tap(tester, find.widgetWithText(NavigationDestination, 'Ana Sayfa'));
+    await tap(tester, find.widgetWithText(NavigationDestination, 'Kütüphane'));
     await tap(tester, find.byTooltip('Tema ayarları'));
     await tap(tester, find.text('Koyu tema'));
     expect(
@@ -136,31 +136,30 @@ void main() {
     },
   );
 
-  testWidgets(
-    'kelime kartı Türkçe sorar, sesi cevaptan sonra gösterir ve tekrar kaydeder',
-    (tester) async {
-      final model = await openApp(
-        tester,
-        words: [const Word(id: 0, turkish: 'ev', english: 'house')],
-      );
-      await tap(tester, find.widgetWithText(NavigationDestination, 'Öğren'));
-      await tap(tester, find.text('Kelime kartları'));
-      expect(find.text('ev'), findsOneWidget);
-      expect(find.text('house'), findsNothing);
-      await tap(tester, find.text('Cevabı göster'));
-      expect(find.text('house'), findsOneWidget);
-      expect(find.byTooltip('İngilizce okunuşu dinle'), findsOneWidget);
-      await tap(tester, find.text('Kolay — 7 gün sonra'));
-      expect(find.text('Çalışma tamamlandı'), findsOneWidget);
-      expect((await personal(tester, model)).single.intervalDays, 7);
-      await tap(tester, find.text('Geri dön'));
-      await tap(tester, find.widgetWithText(NavigationDestination, 'Gelişim'));
-      expect(find.text('Bugünkü çalışma etkinliği'), findsOneWidget);
-      expect(model.dailyActivity, 1);
-    },
-  );
+  testWidgets('Kart önce İngilizceyi gösterir ve değerlendirmeyi kaydeder', (
+    tester,
+  ) async {
+    final model = await openApp(
+      tester,
+      words: [const Word(id: 0, turkish: 'ev', english: 'house')],
+    );
+    await tap(tester, find.widgetWithText(NavigationDestination, 'Öğren'));
+    await tap(tester, find.text('Kartlarla çalış'));
+    expect(find.text('house'), findsOneWidget);
+    expect(find.text('ev'), findsNothing);
+    await tap(tester, find.text('Cevabı göster'));
+    expect(find.text('ev'), findsOneWidget);
+    expect(find.byTooltip('İngilizce okunuşu dinle'), findsOneWidget);
+    await tap(tester, find.text('Kolay — 7 gün sonra'));
+    expect(find.text('Çalışma tamamlandı'), findsOneWidget);
+    expect((await personal(tester, model)).single.intervalDays, 7);
+    await tap(tester, find.text('Geri dön'));
+    await tap(tester, find.widgetWithText(NavigationDestination, 'Gelişim'));
+    expect(find.text('Bugünkü çalışma etkinliği'), findsOneWidget);
+    expect(model.dailyActivity, 1);
+  });
 
-  testWidgets('yazma ters yönde tek kelimeli bir koleksiyonla çalışır', (
+  testWidgets('kart ters yönde tek kelimeli bir koleksiyonla çalışır', (
     tester,
   ) async {
     final model = await openApp(
@@ -191,43 +190,15 @@ void main() {
     await tap(tester, find.text('Belirli bir kişisel grup').last);
     await tap(tester, find.byType(DropdownButtonFormField<int>).first);
     await tap(tester, find.text('İçecek').last);
-    await tap(tester, find.text('Ters yönde çalış'));
-    await tap(tester, find.text('Yazma alıştırması'));
-    expect(find.text('1 / 1'), findsOneWidget);
+    await tap(tester, find.byTooltip('Yönü değiştir'));
+    await tap(tester, find.text('Kartlarla çalış'));
+    expect(find.text('su'), findsOneWidget);
+    expect(find.text('water'), findsNothing);
+    await tap(tester, find.text('Cevabı göster'));
     expect(find.text('water'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), ' SU! ');
-    await tester.pump();
-    await tap(tester, find.text('Kontrol et'));
-    expect(find.text('Doğru'), findsOneWidget);
     await tap(tester, find.text('Orta — 3 gün sonra'));
     expect(find.text('Çalışma tamamlandı'), findsOneWidget);
     expect(model.dailyActivity, 1);
-  });
-
-  testWidgets('tek kelimede açıklama, iki kelimede tamamlanabilir test', (
-    tester,
-  ) async {
-    final model = await openApp(
-      tester,
-      words: [const Word(id: 0, turkish: 'su', english: 'water')],
-    );
-    await tap(tester, find.widgetWithText(NavigationDestination, 'Öğren'));
-    await tap(tester, find.text('Çoktan seçmeli test'));
-    expect(find.textContaining('farklı soru ve cevapları'), findsOneWidget);
-    await tester.runAsync(
-      () => model.saveWord(const Word(id: 0, turkish: 'ev', english: 'house')),
-    );
-    await tester.pumpAndSettle();
-    await tap(tester, find.text('Çoktan seçmeli test'));
-    for (var index = 0; index < 2; index++) {
-      expect(find.byType(OutlinedButton), findsNWidgets(2));
-      final answer = find.text('su').evaluate().isNotEmpty ? 'water' : 'house';
-      await tap(tester, find.widgetWithText(OutlinedButton, answer));
-      expect(find.text('Doğru'), findsOneWidget);
-      await tap(tester, find.text('Kolay — 7 gün sonra'));
-    }
-    expect(find.text('Çalışma tamamlandı'), findsOneWidget);
-    expect(model.dailyActivity, 2);
   });
 
   testWidgets('A1 seçim modu, hariç tutma ve geri getirme', (tester) async {
@@ -263,11 +234,12 @@ void main() {
       words: const [Word(id: 0, english: 'apple', turkish: 'elma')],
     );
     await tap(tester, find.widgetWithText(NavigationDestination, 'Öğren'));
-    await tap(tester, find.text('Kelime kartları'));
+    await tap(tester, find.text('Kartlarla çalış'));
     await tap(tester, find.text('Cevabı göster'));
-    await tap(tester, find.text('Hatırlamıyorum — Tekrar göster'));
+    await tap(tester, find.text('Hatırlamıyorum — Hemen'));
     expect(find.text('Cevabı göster'), findsOneWidget);
-    await tap(tester, find.text('Bitir'));
+    await tap(tester, find.byType(BackButton));
+    await tester.pumpAndSettle();
     expect(find.text('Çalışma kaynağı'), findsOneWidget);
     expect(model.due, 1);
   });

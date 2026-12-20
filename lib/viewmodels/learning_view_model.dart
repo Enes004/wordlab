@@ -85,6 +85,6 @@ class LearningViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> review(Word word, ReviewRating rating, StudyMode mode) =>
-      _change(_repository.recordReview(word.id, rating, mode, _clock()));
+  Future<void> review(Word word, ReviewRating rating) =>
+      _change(_repository.recordReview(word.id, rating, _clock()));
 }

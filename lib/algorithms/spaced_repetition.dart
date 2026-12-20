@@ -1,5 +1,5 @@
 enum ReviewRating {
-  again('Hatırlamıyorum', 'Tekrar göster', 0),
+  again('Hatırlamıyorum', 'Hemen', 0),
   easy('Kolay', '7 gün sonra', 7),
   medium('Orta', '3 gün sonra', 3),
   hard('Zor', '1 gün sonra', 1);

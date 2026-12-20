@@ -1,4 +1,4 @@
-# WordLab V4 veritabanı
+# WordLab V5 veritabanı (şema sürümü 4)
 
 `AppDatabase.open`, sandbox içindeki `lexistep.db` dosyasını SQLite şema sürümü 4 ve yabancı anahtar denetimi açık olarak başlatır. [Şema ve geçiş kodu](../lib/database/app_database.dart)
 

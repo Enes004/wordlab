@@ -8,35 +8,17 @@ import '../viewmodels/study_session.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/pronounce_button.dart';
 
-const _modeLabels = {
-  StudyMode.flashcards: 'Kelime kartları',
-  StudyMode.writing: 'Yazma alıştırması',
-  StudyMode.quiz: 'Çoktan seçmeli test',
-};
-
-Future<void> openStudy(BuildContext context, WordSelection selection) =>
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Öğren')),
-          body: StudyScreen(initial: selection),
-        ),
-      ),
-    );
-
 class StudyScreen extends StatefulWidget {
-  const StudyScreen({super.key, this.initial});
-  final WordSelection? initial;
+  const StudyScreen({super.key});
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
 }
 
 class _StudyScreenState extends State<StudyScreen> {
-  late WordScope _scope = widget.initial?.scope ?? WordScope.personal;
-  late int? _collectionId = widget.initial?.collectionId;
-  late String _level = widget.initial?.level ?? 'A1';
+  WordScope _scope = WordScope.personal;
+  int? _collectionId;
+  String _level = 'A1';
   String _difficultLevel = '';
   bool _builtInMembers = false;
   bool _reverse = false;
@@ -184,56 +166,40 @@ class _StudyScreenState extends State<StudyScreen> {
                   : (value) => setState(() => _newLimit = value!),
             ),
           ],
-          SwitchListTile(
+
+          ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Ters yönde çalış'),
-            subtitle: Text(
-              _reverse ? 'İngilizce → Türkçe' : 'Türkçe → İngilizce',
-            ),
-            value: _reverse,
-            onChanged: _busy
-                ? null
-                : (value) => setState(() => _reverse = value),
-          ),
-          const SizedBox(height: 12),
-          for (final (mode, icon) in const [
-            (StudyMode.flashcards, Icons.style_outlined),
-            (StudyMode.writing, Icons.edit_outlined),
-            (StudyMode.quiz, Icons.checklist_outlined),
-          ])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(icon),
-              title: Text(_modeLabels[mode]!),
-              trailing: const Icon(Icons.chevron_right),
-              onTap:
-                  _busy || (_scope == WordScope.collection && groupId == null)
+            title: Text(_reverse ? 'Türkçe → İngilizce' : 'İngilizce → Türkçe'),
+            trailing: IconButton.filledTonal(
+              tooltip: 'Yönü değiştir',
+              icon: const Icon(Icons.swap_horiz_rounded),
+              onPressed: _busy
                   ? null
-                  : () => _start(model, mode, source),
+                  : () => setState(() => _reverse = !_reverse),
             ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            icon: const Icon(Icons.style_outlined),
+            label: const Text('Kartlarla çalış'),
+            onPressed:
+                _busy || (_scope == WordScope.collection && groupId == null)
+                ? null
+                : () => _start(model, source),
+          ),
         ],
       ),
     );
   }
 
-  Future<void> _start(
-    LearningViewModel model,
-    StudyMode mode,
-    WordSelection selection,
-  ) async {
+  Future<void> _start(LearningViewModel model, WordSelection selection) async {
     setState(() => _busy = true);
     try {
       final words = await model.studyWords(selection, _newLimit);
       if (!mounted) return;
-      final session = StudySession(mode, _reverse, words);
-      if (session.length == 0) {
-        session.dispose();
+      if (words.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              words.isEmpty ? 'Bu seçimde çalışılacak kelime yok.' : 'Test için farklı soru ve cevapları olan en az iki kelime gerekiyor.',
-            ),
-          ),
+          const SnackBar(content: Text('Bu seçimde çalışılacak kelime yok.')),
         );
         return;
       }
@@ -241,7 +207,7 @@ class _StudyScreenState extends State<StudyScreen> {
         context,
         MaterialPageRoute<void>(
           builder: (_) => ChangeNotifierProvider(
-            create: (_) => session,
+            create: (_) => StudySession(_reverse, words),
             child: const _SessionScreen(),
           ),
         ),
@@ -262,14 +228,6 @@ class _SessionScreen extends StatefulWidget {
 }
 
 class _SessionScreenState extends State<_SessionScreen> {
-  final _input = TextEditingController();
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
-  }
-
   Future<void> _act(Future<void> Function() action) async {
     try {
       await action();
@@ -284,7 +242,10 @@ class _SessionScreenState extends State<_SessionScreen> {
     final model = context.read<LearningViewModel>();
     if (session.finished) {
       return Scaffold(
-        appBar: AppBar(title: Text(_modeLabels[session.mode]!)),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: const Text('Kelime kartları'),
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -307,18 +268,14 @@ class _SessionScreenState extends State<_SessionScreen> {
       );
     }
     final word = session.word;
-    final quiz = session.question;
     return PopScope(
       canPop: !session.busy,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_modeLabels[session.mode]!),
-          actions: [
-            TextButton(
-              onPressed: session.busy ? null : () => Navigator.pop(context),
-              child: const Text('Bitir'),
-            ),
-          ],
+          leading: BackButton(
+            onPressed: session.busy ? null : () => Navigator.maybePop(context),
+          ),
+          title: const Text('Kelime kartları'),
         ),
         body: SafeArea(
           child: ListView(
@@ -329,96 +286,87 @@ class _SessionScreenState extends State<_SessionScreen> {
                 style: Theme.of(context).textTheme.labelLarge,
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      session.prompt,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
+
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              session.prompt,
+                              style: Theme.of(context).textTheme.headlineMedium,
+                            ),
+                          ),
+                          if (!session.reverse)
+                            PronounceButton(
+                              key: ValueKey(word.id),
+                              english: word.english,
+                            ),
+                        ],
+                      ),
+                      if (!session.reverse && !word.personal)
+                        Text(
+                          [
+                            partOfSpeechLabel(word.partOfSpeech),
+                            word.sense,
+                          ].where((text) => text.isNotEmpty).join(' · '),
+                        ),
+                      const SizedBox(height: 24),
+                      if (session.revealed) ...[
+                        const Divider(height: 32),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                session.answer,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineSmall,
+                              ),
+                            ),
+                            if (session.reverse)
+                              PronounceButton(
+                                key: ValueKey(word.id),
+                                english: word.english,
+                              ),
+                          ],
+                        ),
+                        if (word.example.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(word.example),
+                          ),
+                      ],
+                    ],
                   ),
-                  if (session.reverse)
-                    PronounceButton(
-                      key: ValueKey(word.id),
-                      english: word.english,
-                    ),
-                ],
+                ),
               ),
-              if (session.reverse && !word.personal)
-                Text(
-                  [
-                    partOfSpeechLabel(word.partOfSpeech),
-                    word.sense,
-                  ].where((text) => text.isNotEmpty).join(' · '),
-                ),
-              const SizedBox(height: 24),
-              if (quiz != null)
-                for (var i = 0; i < quiz.options.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: OutlinedButton(
-                      onPressed: session.revealed || session.busy
-                          ? null
-                          : () => session.selectOption(i),
-                      child: Text(
-                        session.selectedOption == i
-                            ? '${quiz.options[i]} (seçimin)'
-                            : quiz.options[i],
-                      ),
-                    ),
-                  ),
+              const SizedBox(height: 20),
               if (!session.revealed)
-                switch (session.mode) {
-                  StudyMode.flashcards => FilledButton(
-                    onPressed: session.reveal,
-                    child: const Text('Cevabı göster'),
-                  ),
-                  StudyMode.writing => _writingInput(session),
-                  StudyMode.quiz => const SizedBox.shrink(),
-                },
-              if (session.revealed) ...[
-                if (session.correct case final bool correct)
-                  Text(
-                    correct ? 'Doğru' : 'Doğru cevap',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        session.acceptedAnswer ?? session.answer,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
-                    if (!session.reverse)
-                      PronounceButton(
-                        key: ValueKey((word.id, session.acceptedAnswer)),
-                        english: session.acceptedAnswer ?? word.english,
-                      ),
-                  ],
-                ),
-                if (word.example.isNotEmpty &&
-                    (session.acceptedAnswer == null ||
-                        session.acceptedAnswer == session.answer))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(word.example),
-                  ),
-                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: session.reveal,
+                  child: const Text('Cevabı göster'),
+                )
+              else
                 for (final rating in ReviewRating.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: FilledButton.tonal(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _ratingColor(context, rating),
+                        foregroundColor: Colors.white,
+                      ),
                       onPressed: session.busy
                           ? null
-                          : () => _act(() async {
-                              await session.rate(rating, model);
-                              if (mounted) _input.clear();
-                            }),
+                          : () => _act(() => session.rate(rating, model)),
                       child: Text('${rating.label} — ${rating.description}'),
                     ),
                   ),
-              ],
             ],
           ),
         ),
@@ -426,34 +374,17 @@ class _SessionScreenState extends State<_SessionScreen> {
     );
   }
 
-  Widget _writingInput(StudySession session) {
-    void check() {
-      if (session.busy || _input.text.trim().isEmpty) return;
-      FocusScope.of(context).unfocus();
-      session.checkWriting(_input.text);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _input,
-          enabled: !session.busy,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => check(),
-          decoration: const InputDecoration(labelText: 'Cevabını yaz'),
-        ),
-        const SizedBox(height: 16),
-        ValueListenableBuilder(
-          valueListenable: _input,
-          builder: (context, input, _) => FilledButton(
-            onPressed: session.busy || input.text.trim().isEmpty ? null : check,
-            child: const Text('Kontrol et'),
-          ),
-        ),
-      ],
-    );
+  Color _ratingColor(BuildContext context, ReviewRating rating) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (rating) {
+      ReviewRating.again =>
+        dark ? const Color(0xffb63549) : const Color(0xffac263b),
+      ReviewRating.easy =>
+        dark ? const Color(0xff127453) : const Color(0xff09694a),
+      ReviewRating.medium =>
+        dark ? const Color(0xff345fc4) : const Color(0xff254eb4),
+      ReviewRating.hard =>
+        dark ? const Color(0xff945900) : const Color(0xff854c00),
+    };
   }
 }

@@ -43,8 +43,6 @@ class WordCollection {
 
 enum Appearance { system, light, dark }
 
-enum StudyMode { flashcards, writing, quiz }
-
 String normalizeText(String value) => value
     .replaceAll('İ', 'i')
     .toLowerCase()

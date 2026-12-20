@@ -322,35 +322,29 @@ class LearningRepository {
     return Sqflite.firstIntValue(rows)!;
   }
 
-  Future<void> recordReview(
-    int wordId,
-    ReviewRating rating,
-    StudyMode mode,
-    DateTime now,
-  ) => _db.transaction((db) async {
-    final available = await db.rawQuery(
-      'SELECT id FROM words w WHERE id = ? AND $_active',
-      [wordId],
-    );
-    if (available.isEmpty) {
-      throw const FormatException('Bu kelime artık çalışma listesinde değil.');
-    }
-    final next = scheduleReview(rating, now).millisecondsSinceEpoch;
-    await db.insert('word_progress', {
-      'word_id': wordId,
-      'interval_days': rating.days,
-      'due_at': next,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await db.insert('review_history', {
-      'word_id': wordId,
-      'reviewed_at': now.millisecondsSinceEpoch,
-      'next_review_at': next,
-      'mode': switch (mode) {
-        StudyMode.flashcards => 'review',
-        StudyMode.writing => 'writing',
-        StudyMode.quiz => 'quiz',
-      },
-      'rating': rating.name,
-    });
-  });
+  Future<void> recordReview(int wordId, ReviewRating rating, DateTime now) =>
+      _db.transaction((db) async {
+        final available = await db.rawQuery(
+          'SELECT id FROM words w WHERE id = ? AND $_active',
+          [wordId],
+        );
+        if (available.isEmpty) {
+          throw const FormatException(
+            'Bu kelime artık çalışma listesinde değil.',
+          );
+        }
+        final next = scheduleReview(rating, now).millisecondsSinceEpoch;
+        await db.insert('word_progress', {
+          'word_id': wordId,
+          'interval_days': rating.days,
+          'due_at': next,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        await db.insert('review_history', {
+          'word_id': wordId,
+          'reviewed_at': now.millisecondsSinceEpoch,
+          'next_review_at': next,
+          'mode': 'review',
+          'rating': rating.name,
+        });
+      });
 }

@@ -45,7 +45,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(const ['WordLab', 'Öğren', 'Gelişim'][_selected]),
+      title: Text(const ['Kütüphane', 'Öğren', 'Gelişim'][_selected]),
       actions: [
         if (_selected == 0)
           IconButton(
@@ -57,7 +57,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ),
     body: IndexedStack(
       index: _selected,
-      children: const [HomeScreen(), StudyScreen(), _ProgressScreen()],
+      children: const [LibraryHome(), StudyScreen(), _ProgressScreen()],
     ),
     bottomNavigationBar: NavigationBar(
       selectedIndex: _selected,
@@ -67,9 +67,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       },
       destinations: const [
         NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Ana Sayfa',
+          icon: Icon(Icons.library_books_outlined),
+          selectedIcon: Icon(Icons.library_books),
+          label: 'Kütüphane',
         ),
         NavigationDestination(
           icon: Icon(Icons.school_outlined),

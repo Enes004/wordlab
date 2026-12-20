@@ -8,11 +8,10 @@ import '../models/vocabulary.dart';
 import '../viewmodels/learning_view_model.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/pronounce_button.dart';
-import 'study_screen.dart';
 import 'word_form_screen.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class LibraryHome extends StatelessWidget {
+  const LibraryHome({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -23,17 +22,6 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.event_repeat),
-              title: const Text('Bugünkü tekrarlar'),
-              subtitle: Text('${model.due} kelimenin tekrar zamanı geldi'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () =>
-                  openStudy(context, const WordSelection(WordScope.due)),
-            ),
-          ),
-          const SizedBox(height: 24),
           Text('Kişisel kütüphanem', style: title),
           ListTile(
             leading: const Icon(Icons.menu_book_outlined),
@@ -341,12 +329,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     }),
               icon: Icon(_selecting ? Icons.close : Icons.checklist),
             ),
-          if (_selection.scope == WordScope.personal ||
-              _selection.scope == WordScope.ungrouped ||
-              group != null)
+          if (group != null)
             IconButton(
               tooltip: 'Kelime Ekle',
-              onPressed: () => openWordForm(context, collectionId: group?.id),
+              onPressed: () => openWordForm(context, collectionId: group.id),
               icon: const Icon(Icons.add),
             ),
           if (group != null) ...[
@@ -406,15 +392,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ? null
                       : _excludeSelected,
                   child: const Text('Öğrenme listesinden kaldır'),
-                ),
-              )
-            else if (_isLevel || group != null)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: FilledButton.icon(
-                  onPressed: () => openStudy(context, _selection),
-                  icon: const Icon(Icons.school_outlined),
-                  label: const Text('Çalış'),
                 ),
               ),
           ],

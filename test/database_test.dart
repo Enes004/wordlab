@@ -198,12 +198,7 @@ void main() {
       );
       final word = (await repository.words()).single;
       final now = DateTime.now();
-      await repository.recordReview(
-        word.id,
-        ReviewRating.easy,
-        StudyMode.flashcards,
-        now,
-      );
+      await repository.recordReview(word.id, ReviewRating.easy, now);
       await repository.saveWord(
         Word(
           id: word.id,

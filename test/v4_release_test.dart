@@ -167,12 +167,7 @@ void main() {
       await repository.saveCollection(const WordCollection(0, 'Gezi'));
       final group = (await repository.collections()).single.id;
       await repository.setMemberships(word.id, {group});
-      await repository.recordReview(
-        word.id,
-        ReviewRating.again,
-        StudyMode.quiz,
-        now,
-      );
+      await repository.recordReview(word.id, ReviewRating.again, now);
       await repository.setExcluded({word.id}, true);
       await repository.deleteWord(word.id);
       await db.close();
@@ -237,18 +232,8 @@ void main() {
       final word = (await repository.words(query: 'IŞIK')).single;
       final builtIn = (await repository.words(selection: a1, limit: 1)).single;
       await repository.setMemberships(builtIn.id, groups);
-      await repository.recordReview(
-        word.id,
-        ReviewRating.again,
-        StudyMode.writing,
-        now,
-      );
-      await repository.recordReview(
-        builtIn.id,
-        ReviewRating.again,
-        StudyMode.flashcards,
-        now,
-      );
+      await repository.recordReview(word.id, ReviewRating.again, now);
+      await repository.recordReview(builtIn.id, ReviewRating.again, now);
 
       expect(
         (await repository.studyWords(personal, 10, now)).first.id,
@@ -342,10 +327,7 @@ void main() {
         );
       }
       final words = await model.studyWords(personal, 10);
-      final session = StudySession(StudyMode.flashcards, false, [
-        ...words,
-        words.first,
-      ]);
+      final session = StudySession(false, [...words, words.first]);
       addTearDown(session.dispose);
       expect(session.length, 3);
 
