@@ -1,10 +1,12 @@
 # WordLab 5.0.0+5
 
-WordLab, Android için Flutter ile geliştirilmiş çevrimdışı bir İngilizce kelime uygulamasıdır.
+WordLab, Android için Flutter ve SQLite ile geliştirilmiş çevrimdışı bir İngilizce kelime öğrenme ve aralıklı tekrar uygulamasıdır.
 
-- **Kütüphane** üzerinden kişisel kelimelerinizi gruplandırın veya A1–C2 setlerini inceleyin.
-- **Öğren** sekmesinde kaynağı ve yönü seçin. Kartın cevabını açıp hatırlama düzeyinizi puanlayın.
-- **Gelişim** sekmesinde tekrarları ve öğrendiğiniz kelimeleri takip edin.
+## Özellikler
+
+- **Kütüphane** üzerinden kişisel kelimelerinizi gruplandırın veya A1–C2 hazır CEFR setlerini inceleyin.
+- **Öğren** sekmesinde çalışma kaynağını ve yönü seçin, kartın cevabını açıp hatırlama düzeyinizi puanlayın.
+- **Gelişim** sekmesinde yaklaşan tekrarları ve öğrendiğiniz kelimeleri takip edin.
 
 [Android APK indir](https://github.com/Enes004/wordlab/releases/download/v5.0.0/WordLab-V5-UX-5.0.0-release.apk)
 
@@ -28,3 +30,7 @@ Yerel çıktı `build/app/outputs/flutter-apk/app-release.apk` yolundadır. Depo
 ## Belgeler
 
 [Kartlar ve tekrar aralıkları](docs/LEARNING_GUIDE_TR.md) · [Mimari](docs/ARCHITECTURE.md) · [SQLite şeması](docs/DATABASE.md) · [Kelime kaynakları ve lisanslar](docs/VOCABULARY.md) · [APK doğrulama](docs/RELEASE_VALIDATION_TR.md)
+
+## Geliştiriciler
+
+İstanbul Medeniyet Üniversitesi Bilgisayar Mühendisliği Mobil Programlama dersi kapsamında Enes Satıcı ve Mertcan Gündoğan tarafından geliştirilmiştir.
